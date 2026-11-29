@@ -1,6 +1,7 @@
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname } from 'node:path';
+import { fsyncBestEffort } from './fsync-best-effort.ts';
 import type { WriteBrokerRegistryDocument } from './types.ts';
 import { isSerialQueueDocument } from './serial-queue/policy.ts';
 
@@ -259,7 +260,7 @@ function writeAtomicUtf8(filePath: string, content: string): void {
   try {
     fd = openSync(tempPath, 'wx');
     writeFileSync(fd, content, 'utf8');
-    fsyncSync(fd);
+    fsyncBestEffort(fd);
     closeSync(fd);
     fd = null;
     // Windows readers may briefly prevent replacement even with one writer.

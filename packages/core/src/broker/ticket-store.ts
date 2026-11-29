@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { fsyncBestEffort } from './fsync-best-effort.ts';
 import {
   createBrokerTicket,
   transitionBrokerTicket,
@@ -545,7 +546,7 @@ function writeAtomicUtf8(filePath: string, content: string): void {
   try {
     fd = openSync(tempPath, 'wx');
     writeFileSync(fd, content, 'utf8');
-    fsyncSync(fd);
+    fsyncBestEffort(fd);
     closeSync(fd);
     fd = null;
     renameSync(tempPath, filePath);
