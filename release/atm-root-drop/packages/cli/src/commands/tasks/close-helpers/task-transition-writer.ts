@@ -12,6 +12,18 @@ import { appendTaskTransitionEvent, createTaskTransitionId, type TaskTransitionC
 import { normalizeTaskDocumentId } from '../normalize-task-document-id-helper.ts';
 import { taskIdsEqual } from '../task-import-validators.ts';
 
+// Sandboxed Windows hosts can deny fsync with EPERM; the atomic rename below stays the contract.
+const FSYNC_TOLERATED_ERROR_CODES = ['EPERM', 'EINVAL', 'ENOTSUP', 'ENOSYS'];
+function fsyncBestEffort(fd: number) {
+  try {
+    fsyncSync(fd);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException | undefined)?.code;
+    if (typeof code === 'string' && FSYNC_TOLERATED_ERROR_CODES.includes(code)) return;
+    throw error;
+  }
+}
+
 function writeTaskDocument(taskPath: string, document: Record<string, unknown>) {
   assertActiveCloseLease();
   const directory = path.dirname(taskPath);
@@ -21,7 +33,7 @@ function writeTaskDocument(taskPath: string, document: Record<string, unknown>) 
     mkdirSync(directory, { recursive: true });
     descriptor = openSync(temporaryPath, 'wx');
     writeFileSync(descriptor, `${JSON.stringify(document, null, 2)}\n`, 'utf8');
-    fsyncSync(descriptor);
+    fsyncBestEffort(descriptor);
     closeSync(descriptor);
     descriptor = null;
     renameSync(temporaryPath, taskPath);
