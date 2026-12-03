@@ -69,6 +69,36 @@ describe('planning-repo-root', () => {
     }
   });
 
+  it('guards mirrors only for external planning sources, not for cards authored inside the target', () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'atm-inrepo-card-'));
+    const cwd = path.join(root, 'target');
+    const previous = process.env[PLANNING_REPO_ROOT_ENV];
+    delete process.env[PLANNING_REPO_ROOT_ENV];
+    try {
+      const card = 'docs/briefs/tasks/TASK-DOC-0001.md';
+      const files = ['docs/briefs/checklist.md', 'docs/briefs/shards/.shardrc.json', card];
+      mkdirSync(path.dirname(path.join(cwd, card)), { recursive: true });
+      writeFileSync(path.join(cwd, card), '# card' + String.fromCharCode(10));
+      const task = { workItemId: 'TASK-DOC-0001', title: 'In-repo card', dependencies: [],
+        taskPath: '.atm/history/tasks/TASK-DOC-0001.json', nearbyPlanPaths: [], scopePaths: files,
+        targetRepo: cwd, allowPlanningMirror: false };
+      for (const sourcePlanPath of [card, path.join(cwd, card)]) {
+        const local = partitionTaskScope({ ...task, sourcePlanPath }, { cwd });
+        assert.deepEqual(local.targetWork.planningMirrorPaths, []);
+        assert.deepEqual([...local.targetWork.allowedFiles].sort(), [...files].sort());
+      }
+      const relativeWithoutCwd = partitionTaskScope({ ...task, sourcePlanPath: card });
+      assert.deepEqual(relativeWithoutCwd.targetWork.planningMirrorPaths, []);
+      const external = partitionTaskScope({ ...task, sourcePlanPath: path.join(root, 'planning', card) }, { cwd });
+      assert.ok(external.targetWork.planningMirrorPaths.includes('docs/briefs/'));
+      assert.deepEqual(external.targetWork.allowedFiles, []);
+    } finally {
+      if (previous === undefined) delete process.env[PLANNING_REPO_ROOT_ENV];
+      else process.env[PLANNING_REPO_ROOT_ENV] = previous;
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('prefers a concrete local adopter file over an external file with the same relative name', () => {
     const root = mkdtempSync(path.join(os.tmpdir(), 'atm-planning-collision-'));
     const cwd = path.join(root, 'target');
