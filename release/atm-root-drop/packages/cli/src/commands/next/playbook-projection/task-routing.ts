@@ -15,6 +15,7 @@ import { buildNextMessages } from './message-assembly.ts';
 import { buildTaskDeliveryPrinciple } from './channel-playbook.ts';
 import { mentionsNotCurrentTask } from './active-work-summary.ts';
 import { isLiveActiveClaim, parseClaimRecord } from '../../tasks/task-ledger-readers.ts';
+import { derivePlanningMirrorGuardPaths } from '../../task-direction/support.ts';
 
 function mapStatusToSlashCommandId(status: string): string {
   if (status === 'needs-bootstrap' || status === 'needs-onboarding-refresh') {
@@ -260,7 +261,13 @@ export function detectActiveTaskDivergence(
   // authored the task.  It is read-only context, not a new target-repo write
   // scope, so compare it separately by canonical absolute path.
   const activePlanningPaths = activeTasks.flatMap((task) => {
-    const planningPaths = [...task.planningReadOnlyPaths, ...task.planningMirrorPaths];
+    // Recognising a planning document in a prompt is independent of write
+    // guarding: cards authored inside the target carry no mirror guard.
+    const planningPaths = [
+      ...task.planningReadOnlyPaths,
+      ...task.planningMirrorPaths,
+      ...task.planningReadOnlyPaths.flatMap(derivePlanningMirrorGuardPaths)
+    ];
     const aliases = planningPaths.map((entry) => canonicalPromptPath(entry));
     if (task.planningRepo && path.isAbsolute(task.planningRepo)) {
       aliases.push(...planningPaths.map((entry) => canonicalPromptPath(path.relative(task.planningRepo!, entry))));

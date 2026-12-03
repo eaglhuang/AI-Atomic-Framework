@@ -90,7 +90,19 @@ export function partitionTaskScope(task, options) {
     const planningReadOnlyPaths = uniqueSorted([
         task.sourcePlanPath ?? '', ...task.nearbyPlanPaths, ...task.scopePaths.filter(isPlanningPath)
     ].map(resolveAbsolute).filter(Boolean));
-    const planningMirrorPaths = uniqueSorted(planningReadOnlyPaths.flatMap(derivePlanningMirrorGuardPaths));
+    // A mirror guard protects the target-local copy of an EXTERNAL planning
+    // source.  A card authored inside the target repository has no mirror, so it
+    // must not turn its parent directories (and sibling deliverables) read-only.
+    const isTargetLocalSource = (value) => {
+        if (isPlanningPath(value))
+            return false;
+        const relative = path.relative(path.resolve(cwd ?? process.cwd()), path.resolve(cwd ?? process.cwd(), value));
+        return !relative.startsWith('..') && !path.isAbsolute(relative);
+    };
+    const mirrorSources = [task.sourcePlanPath ?? '', ...task.nearbyPlanPaths, ...task.scopePaths.filter(isPlanningPath)]
+        .filter((value) => value && !isTargetLocalSource(value))
+        .map(resolveAbsolute);
+    const planningMirrorPaths = uniqueSorted(mirrorSources.flatMap(derivePlanningMirrorGuardPaths));
     const targetCandidates = sanitizeTaskDirectionAllowedFiles(task.scopePaths.map(normalizeScopePath));
     const allowedFiles = targetCandidates.filter((entry) => !planningReadOnlyPaths.includes(entry)
         && (task.allowPlanningMirror || !isPlanningMirrorPath(entry, planningMirrorPaths))
