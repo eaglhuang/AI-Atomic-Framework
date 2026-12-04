@@ -790,6 +790,7 @@
     "release/atm-root-drop/docs/releases/0.1.32.md",
     "release/atm-root-drop/docs/releases/0.1.33.md",
     "release/atm-root-drop/docs/releases/0.1.34.md",
+    "release/atm-root-drop/docs/releases/0.1.35.md",
     "release/atm-root-drop/docs/reports/TASK-TMP-0007-target-side-attestation.md",
     "release/atm-root-drop/docs/reports/agr-conflict-arbitration-benchmark.md",
     "release/atm-root-drop/docs/reports/atm-2-1-final-closure.md",
@@ -6789,6 +6790,7 @@
     "release/atm-root-drop/tests/cli/close-commit-window-mutex.test.ts",
     "release/atm-root-drop/tests/cli/close-orchestrator-final-600.test.ts",
     "release/atm-root-drop/tests/cli/close-preflight-foreign-line-budget.test.ts",
+    "release/atm-root-drop/tests/cli/close-window-lock-fsync.test.ts",
     "release/atm-root-drop/tests/cli/close-window-residue-diagnosis.test.ts",
     "release/atm-root-drop/tests/cli/closure-acceptance-evidence-gate.test.ts",
     "release/atm-root-drop/tests/cli/closure-delivery-file-coverage.test.ts",
@@ -7771,7 +7773,7 @@
   "copyReport": {
     "schemaId": "atm.rootDropHashCopyReport.v1",
     "copied": 0,
-    "unchanged": 7735,
+    "unchanged": 7737,
     "removed": 0
   },
   "buildMode": "full",
@@ -8651,7 +8653,7 @@
       },
       {
         "path": "compatibility-matrix.json",
-        "digest": "8b6e362c04bbc5d5b19388018b56fa5c145d1b740850286717c40d134da96433",
+        "digest": "8fcbafeccfb95401cc4c6a34765664cfe567b0edf20c363722fbccd3c33c5b5f",
         "origin": "source",
         "inputPaths": [
           "compatibility-matrix.json"
@@ -13871,7 +13873,7 @@
       },
       {
         "path": "docs/governance/atm-bug-and-optimization-backlog.md",
-        "digest": "c555c8b42ed036dc7eab99c2d794eb9b70cb3e4fa54642ae644d0bd780dc7869",
+        "digest": "b72eef365d3918c17c00c50a01093c8e05d4b1688b17480770e485652eacbbef",
         "origin": "source",
         "inputPaths": [
           "docs/governance/atm-bug-and-optimization-backlog.md"
@@ -14604,6 +14606,15 @@
         "origin": "source",
         "inputPaths": [
           "docs/releases/0.1.34.md"
+        ],
+        "replaceable": true
+      },
+      {
+        "path": "docs/releases/0.1.35.md",
+        "digest": "0e169ee8acf8578a882b47833f7873ce399526fe4ce95bc2ec98eb085f63e46e",
+        "origin": "source",
+        "inputPaths": [
+          "docs/releases/0.1.35.md"
         ],
         "replaceable": true
       },
@@ -16292,7 +16303,7 @@
       },
       {
         "path": "examples/atom-evolution-loop/package.json",
-        "digest": "cd0d88f39b53605db184058364da346682002a9113e444e01c52a59fa0698824",
+        "digest": "d74d0333dfef2c3d8df9eac76e2add52c0645e059b60996f6937c776744d2762",
         "origin": "source",
         "inputPaths": [
           "examples/atom-evolution-loop/package.json"
@@ -16445,7 +16456,7 @@
       },
       {
         "path": "examples/hello-world/package.json",
-        "digest": "0195cb789fc9cf261d2d80ac49f09af173525b5c4b472e598dfd17084986a901",
+        "digest": "85a5616042c8c5505674b288fead2fb885144acef4389245d808e2db5d3aaa9b",
         "origin": "source",
         "inputPaths": [
           "examples/hello-world/package.json"
@@ -16490,7 +16501,7 @@
       },
       {
         "path": "examples/legacy-strangler-minimal/package.json",
-        "digest": "36af4122423a492c5050cbe3794a019945e1a8157c2e4ae4c2a4afeece7eb873",
+        "digest": "177497044bbf003e6fa4a64bb0799ac5d24bfd30d425b5ddf6b069ff37f0eeec",
         "origin": "source",
         "inputPaths": [
           "examples/legacy-strangler-minimal/package.json"
@@ -18713,7 +18724,7 @@
       },
       {
         "path": "package-lock.json",
-        "digest": "c4db9e49fc0da922e49b2e7542a43ae935314148b851ba373c9e416e581d78c2",
+        "digest": "6c195d13a1104b651d2bdafb1cd62aed8ed478674fa72ca8068e591d2c28931f",
         "origin": "source",
         "inputPaths": [
           "package-lock.json"
@@ -18722,7 +18733,7 @@
       },
       {
         "path": "package.json",
-        "digest": "409f36cfb4891a8d51698f9585cde2f1a56dcfa6bfb896c92d5cd30692a9d9b1",
+        "digest": "0143df64d6c7682e78783d883e638ba94526e9581ce9c460021a11174d78af37",
         "origin": "source",
         "inputPaths": [
           "package.json"
@@ -18776,7 +18787,7 @@
       },
       {
         "path": "packages/adapter-local-git/package.json",
-        "digest": "58284d1a50ff65faea324d358c2ffdbd5b8fdbbc05483420fea1730cfee297d3",
+        "digest": "a51588a2f525e71ad40f626ccc53a3cd9181196219833ff29279c2e2a56cee0b",
         "origin": "source",
         "inputPaths": [
           "packages/adapter-local-git/package.json"
@@ -18830,7 +18841,7 @@
       },
       {
         "path": "packages/agent-pack-claude-code/package.json",
-        "digest": "b6984d9c813ebac3fc385e280a4e126ba04eeb17cc9e8d34d6bfab3670b9b679",
+        "digest": "e1627dabc82fccafc76823e73916e5a1f122e5000a5db46f40269e97e6dd0200",
         "origin": "source",
         "inputPaths": [
           "packages/agent-pack-claude-code/package.json"
@@ -18929,7 +18940,7 @@
       },
       {
         "path": "packages/agent-pack-copilot/package.json",
-        "digest": "97249a8430a3727d979763b2842656926e11e3a00a2bda8623b1703dc7dcd043",
+        "digest": "fa64ab27b2cafc17e62d27847a36775315c6b5c27d065ba765c2615df7e58b4a",
         "origin": "source",
         "inputPaths": [
           "packages/agent-pack-copilot/package.json"
@@ -18974,7 +18985,7 @@
       },
       {
         "path": "packages/agent-pack-cursor/package.json",
-        "digest": "1b23b2f1fd68e6648c30a72d5c5daa34dd4ecb24787d9ab20672a88fac744960",
+        "digest": "430868f339dc65c3aca05794d7476d84ac81c10c63cca3fcec5a6aba3f9bb62d",
         "origin": "source",
         "inputPaths": [
           "packages/agent-pack-cursor/package.json"
@@ -19019,7 +19030,7 @@
       },
       {
         "path": "packages/agent-pack-gemini/package.json",
-        "digest": "09ff91d5fd4a5c7248ef48d4ce53ad6a1b22f3803d6bc0b3c0fab8643739297f",
+        "digest": "ae13bd2b77564969aa08b6d3cade4bde047537b55d16a7b7493f10042b5f0d90",
         "origin": "source",
         "inputPaths": [
           "packages/agent-pack-gemini/package.json"
@@ -19100,7 +19111,7 @@
       },
       {
         "path": "packages/agent-pack-sdk/package.json",
-        "digest": "b3fb2ae7d7dacd66574b2d9bbe7690fca132140d98941fe0ebd5bc550e872b79",
+        "digest": "f3cb65bc3cf0f84b3e4c86283c148c4e25bdef429b2c0419a5443528b9e86de9",
         "origin": "source",
         "inputPaths": [
           "packages/agent-pack-sdk/package.json"
@@ -19163,7 +19174,7 @@
       },
       {
         "path": "packages/agent-pack-windsurf/package.json",
-        "digest": "0052ae56cb1fc631412b8f953ae4c8a04a6e51d3e0bdeafb05c5227f7de78701",
+        "digest": "ac033ae82af8da75f0de9ae593b0ff8b1d577a3c21413fce419b520399e557b7",
         "origin": "source",
         "inputPaths": [
           "packages/agent-pack-windsurf/package.json"
@@ -19244,7 +19255,7 @@
       },
       {
         "path": "packages/atm-markdown-task-source/package.json",
-        "digest": "d23e88c89131db49f594de6a7f15e2d27d1f0cd571e3a682b87731e5e511b055",
+        "digest": "89841d3c6f88288b0b969477c9e64d7b5aa68a6ec9e559908ced775954a1707f",
         "origin": "source",
         "inputPaths": [
           "packages/atm-markdown-task-source/package.json"
@@ -28757,7 +28768,7 @@
       },
       {
         "path": "packages/cli/dist/build-identity.json",
-        "digest": "07b7a4845144258e40c27dbf0cfefc6a9bc17b029a84a18dfa866874824e4586",
+        "digest": "239485f0f07ccc6372c8308943b3f529d8f5f68a74b3bc29f1befd3db3aa6799",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/build-identity.json"
@@ -33563,7 +33574,7 @@
       },
       {
         "path": "packages/cli/dist/commands/tasks/close-window-lock.js",
-        "digest": "a867eafa77a70a5dad9643708180508b18ea1c71e754a3b9690d1946ebefc9c6",
+        "digest": "305ec89cbe813f82677f677f0c26875045216c0bc1f8f59e4a53a77ae8ee82a2",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/commands/tasks/close-window-lock.js"
@@ -35021,7 +35032,7 @@
       },
       {
         "path": "packages/cli/dist/npm-runtime/build-identity.json",
-        "digest": "1cec80942abf16732aed7a80878bb855ef27a7203ee7f4dd33d47305f99f98d9",
+        "digest": "dc5b2f0f0b5e076f5bf665cb4e2c755ab9d61dea701a574f9a21c4f885fbe04f",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/npm-runtime/build-identity.json"
@@ -35750,7 +35761,7 @@
       },
       {
         "path": "packages/cli/dist/npm-runtime/manifest.json",
-        "digest": "e0efafce8dfec7eb89a6dc0cea7af97c2a01f8ba884478cd59ea1ec9ff51ee3a",
+        "digest": "9da44d9cef03b836d21dde616787ec66c43c688d322eee6164e301cfe9c85cad",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/npm-runtime/manifest.json"
@@ -35759,7 +35770,7 @@
       },
       {
         "path": "packages/cli/dist/npm-runtime/runtime.mjs",
-        "digest": "54f2805b3599c29beeff4c983907d07774a3d765007d700e8e7ab4250d7e6e03",
+        "digest": "4b849bc3c489248b0f5f99d3708f02e4dd4a880828285c9c193eaa390b6fba1f",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/npm-runtime/runtime.mjs"
@@ -36146,7 +36157,7 @@
       },
       {
         "path": "packages/cli/package.json",
-        "digest": "ac789b82679fefb7ac3da7376309518e117b0378f1e63b3d5b50b9b7043581d9",
+        "digest": "5f56402ea200060d8d2810993416e2805bc575189b8751ccf6fb980df384a309",
         "origin": "source",
         "inputPaths": [
           "packages/cli/package.json"
@@ -42464,7 +42475,7 @@
       },
       {
         "path": "packages/cli/src/commands/tasks/close-window-lock.ts",
-        "digest": "f5b4a0f7b3fde8309c458193b6fe9aff78a52ff66f7ca737ee97c488cff11b87",
+        "digest": "37532567462950134e6aee38e75b96c7b8d07cc5803bf7c70c270b47b829288d",
         "origin": "source",
         "inputPaths": [
           "packages/cli/src/commands/tasks/close-window-lock.ts"
@@ -51311,7 +51322,7 @@
       },
       {
         "path": "packages/core/package.json",
-        "digest": "5bc7df6466efaada22ecc255208f9a0d334c2eb626ddabc3e974b7f7cdc1b0c9",
+        "digest": "b944c321da31f000aff33b46ddc83891e8225959faa477225cefb09fedefc3ca",
         "origin": "source",
         "inputPaths": [
           "packages/core/package.json"
@@ -55514,7 +55525,7 @@
       },
       {
         "path": "packages/create-atm/dist/build-identity.json",
-        "digest": "9dfd5b3270af6cd4540324f4e9fbd2cc476a6c6a273a1bd63446b57c6d922ac1",
+        "digest": "57175e7d13f3dfbf7adbf41f104bdfa07063ce9206ca11c89231ada0b9815067",
         "origin": "source",
         "inputPaths": [
           "packages/create-atm/dist/build-identity.json"
@@ -55541,7 +55552,7 @@
       },
       {
         "path": "packages/create-atm/package.json",
-        "digest": "5f77020690f252a7cd7110f589264fce97775cb2c0e50fa07d67bd634f6bd811",
+        "digest": "0a62ce97c116b55305e5189ea1bc79eb8f9f2f1b7971426fc51f4bb63e3e76a9",
         "origin": "source",
         "inputPaths": [
           "packages/create-atm/package.json"
@@ -55595,7 +55606,7 @@
       },
       {
         "path": "packages/integration-claude-code/package.json",
-        "digest": "74fa2b7eba7b46926be408746a5e44fdcb2576ade3b2e480ecdde9a8d20e5792",
+        "digest": "50223262292c143a5b1ed20c1c7b89c2bfae2c85fc8ee3934566778ea9853b3e",
         "origin": "source",
         "inputPaths": [
           "packages/integration-claude-code/package.json"
@@ -55640,7 +55651,7 @@
       },
       {
         "path": "packages/integration-codex/package.json",
-        "digest": "53245dce24974b644070d943e72a33640a9c9ebabb2bf69d3c85ed76ae5b8d99",
+        "digest": "6290092b2bcd145b0e50ab0453f0346bccf76faa0d972cf457d93c708c9bbbd4",
         "origin": "source",
         "inputPaths": [
           "packages/integration-codex/package.json"
@@ -55685,7 +55696,7 @@
       },
       {
         "path": "packages/integration-copilot/package.json",
-        "digest": "7d50eeaf4fadc2f610faa2bb7c8280424c65982f1c7222fdef8119d25db2ec4b",
+        "digest": "4938535d9448042b399423d60f97f63f26ed9c25e759909473ede1ee90f41aa8",
         "origin": "source",
         "inputPaths": [
           "packages/integration-copilot/package.json"
@@ -55730,7 +55741,7 @@
       },
       {
         "path": "packages/integration-cursor/package.json",
-        "digest": "ada1e4f5c2d4f2ced830e0ec951b9a514f7fffe4386dbd92ee66ece40f8f6c29",
+        "digest": "0d9b825c29651daeef0d35efc5c1c89087b9274de1826e59ab7b4a79b4bf798d",
         "origin": "source",
         "inputPaths": [
           "packages/integration-cursor/package.json"
@@ -55775,7 +55786,7 @@
       },
       {
         "path": "packages/integration-gemini/package.json",
-        "digest": "314f20ae88039dcc69202007735f5fe69c4eeccf128217cadc6a859bf6bbb7d2",
+        "digest": "c1dc520ae6f0931215349bb39c9ccf3e970437199d758bccc08c29348c4f167a",
         "origin": "source",
         "inputPaths": [
           "packages/integration-gemini/package.json"
@@ -56135,7 +56146,7 @@
       },
       {
         "path": "packages/integrations-core/package.json",
-        "digest": "c73f37a092d6305adf2ca6e0c4d7e79a3cff26a053520a4864739d07afe2739c",
+        "digest": "9528caf31e5ffa4da4db0eceeef0fa398a3b61a9f1c01b1f5de0fea2f6a4d179",
         "origin": "source",
         "inputPaths": [
           "packages/integrations-core/package.json"
@@ -56675,7 +56686,7 @@
       },
       {
         "path": "packages/language-csharp/package.json",
-        "digest": "ecb0d160ef6b58a2b61f1e3a7ef91f32951b05eddf5793f829b3ecd8a41b9879",
+        "digest": "ddcee7effdbc3ca6eec1e4224623df71f632fe104d7c79af5ac7e402ca5d58a5",
         "origin": "source",
         "inputPaths": [
           "packages/language-csharp/package.json"
@@ -56747,7 +56758,7 @@
       },
       {
         "path": "packages/language-js/package.json",
-        "digest": "2e5c85ff5f98748617141f970d75f851dcf3b0aeef5a17947fefe74d23409e4d",
+        "digest": "d4795c82a6b6102da21194a787a41533ce2316ca860e9a2baba1c9bfd260f6db",
         "origin": "source",
         "inputPaths": [
           "packages/language-js/package.json"
@@ -56972,7 +56983,7 @@
       },
       {
         "path": "packages/language-python/package.json",
-        "digest": "fd40078be433cb960b04803de135455e109d9cddbb6562f76cefca4d51494af0",
+        "digest": "0467df9353d1c41a514bfb74b215bac34169c1d796cfd1cf6f2b891e53792b15",
         "origin": "source",
         "inputPaths": [
           "packages/language-python/package.json"
@@ -57305,7 +57316,7 @@
       },
       {
         "path": "packages/plugin-behavior-pack/package.json",
-        "digest": "d461383849ac425d82ad1efab77170c72b82654053c8e1ee660b5675d2810ee2",
+        "digest": "ed204a931b7c223ee1155f546f395ee59e48bbac0ca3f4f309c1a4ea237cec36",
         "origin": "source",
         "inputPaths": [
           "packages/plugin-behavior-pack/package.json"
@@ -57440,7 +57451,7 @@
       },
       {
         "path": "packages/plugin-experience-loop/package.json",
-        "digest": "b8d3d49aafc3da14af2860ba4ee18d2b86190b999931d235e8d25ed3b1e51de2",
+        "digest": "57229294067b64039d64af52a90d43ddd2f5e79cfcd787ec68ba52599a3fc92d",
         "origin": "source",
         "inputPaths": [
           "packages/plugin-experience-loop/package.json"
@@ -57755,7 +57766,7 @@
       },
       {
         "path": "packages/plugin-governance-local/package.json",
-        "digest": "e8c23b0b1a4e5beda19b441ab39a427e1c1fe391f93a9550ce2ea7b052dffb5f",
+        "digest": "985462a8c50a4f7a7a2472dc6c0cd0c7312fd69477f9c01c4fc7727152be5250",
         "origin": "source",
         "inputPaths": [
           "packages/plugin-governance-local/package.json"
@@ -57971,7 +57982,7 @@
       },
       {
         "path": "packages/plugin-human-review/package.json",
-        "digest": "6326943dd36b5623ee3eb8b823d301c51964f4a43ae5ad458331282660c2be6c",
+        "digest": "e8cb3250a546971fd420944de99c57d35a4d6cfecf7e9f74a1e75eeb04901205",
         "origin": "source",
         "inputPaths": [
           "packages/plugin-human-review/package.json"
@@ -58097,7 +58108,7 @@
       },
       {
         "path": "packages/plugin-review-advisory/package.json",
-        "digest": "4337fa35b3a5df583bacbabb2d9b2efa97609869182bd0b5b652f4ce5f2fd58b",
+        "digest": "3c86799e4e321d9b66ac5c979cc4d57df14e75b45862d68cecc07116eeee87d0",
         "origin": "source",
         "inputPaths": [
           "packages/plugin-review-advisory/package.json"
@@ -58223,7 +58234,7 @@
       },
       {
         "path": "packages/plugin-rule-guard/package.json",
-        "digest": "7238e03084e3217f5a49857b327ec9a4cc2cb66c11da0e4c27645a2dba4916ff",
+        "digest": "9549556925243e6bff99f98d366d8bb6957303c35cdfdd6b2b2c44329142264e",
         "origin": "source",
         "inputPaths": [
           "packages/plugin-rule-guard/package.json"
@@ -58709,7 +58720,7 @@
       },
       {
         "path": "packages/plugin-sdk/package.json",
-        "digest": "3c25099eebab7d8eb129aa1e999e03b5f65eeb3baef99ac95d69c841a0199ad5",
+        "digest": "2bfdc8cf65e8e8162027797fe95040e47eed83a033a1f1ee67c5a629753c85e0",
         "origin": "source",
         "inputPaths": [
           "packages/plugin-sdk/package.json"
@@ -62894,7 +62905,7 @@
       },
       {
         "path": "scripts/skew-matrix.config.json",
-        "digest": "14b5b898dbf84b5927effb04f6109f1627a9ea9b2b72d732c64ddc9f0b10c53f",
+        "digest": "2a5934d533703a3b12721c1357ad8b269627caf2b135a8f521252e3765e7950e",
         "origin": "source",
         "inputPaths": [
           "scripts/skew-matrix.config.json"
@@ -68586,6 +68597,15 @@
         "origin": "source",
         "inputPaths": [
           "tests/cli/close-preflight-foreign-line-budget.test.ts"
+        ],
+        "replaceable": true
+      },
+      {
+        "path": "tests/cli/close-window-lock-fsync.test.ts",
+        "digest": "ea27379ef91fce9b8f7cd33d2c767d7455ef8f9bb212b1103b152ce1f42e520a",
+        "origin": "source",
+        "inputPaths": [
+          "tests/cli/close-window-lock-fsync.test.ts"
         ],
         "replaceable": true
       },
@@ -77392,7 +77412,7 @@
         "replaceable": true
       }
     ],
-    "treeDigest": "sha256:e1a5914c240b49e21cc4a9def3cd2965385f4bcdd2f2924ee15b9ee9a99c2c5b"
+    "treeDigest": "sha256:a98e7788475394282e1a229cd1d7142a8ac9285f2182394223c21c154efc3ff8"
   },
   "runnerSourceSeal": {
     "schemaId": "atm.runnerSourceSeal.v1",
@@ -79059,7 +79079,7 @@
       "tsconfig.build.json",
       "tsconfig.json"
     ],
-    "digest": "sha256:dead37e419d263b714d676ce4521278cfd0d8591a670bf33a35b70299fb7ac32"
+    "digest": "sha256:b875116c2a5c3729a711a01a45c35e8fcfecfb4b05a65290a098a9fae436befc"
   },
   "stagingContract": {
     "schemaId": "atm.generatedArtifactStaging.v1",
@@ -79823,6 +79843,7 @@
       "release/atm-root-drop/docs/releases/0.1.32.md",
       "release/atm-root-drop/docs/releases/0.1.33.md",
       "release/atm-root-drop/docs/releases/0.1.34.md",
+      "release/atm-root-drop/docs/releases/0.1.35.md",
       "release/atm-root-drop/docs/reports/TASK-TMP-0007-target-side-attestation.md",
       "release/atm-root-drop/docs/reports/agr-conflict-arbitration-benchmark.md",
       "release/atm-root-drop/docs/reports/atm-2-1-final-closure.md",
@@ -85822,6 +85843,7 @@
       "release/atm-root-drop/tests/cli/close-commit-window-mutex.test.ts",
       "release/atm-root-drop/tests/cli/close-orchestrator-final-600.test.ts",
       "release/atm-root-drop/tests/cli/close-preflight-foreign-line-budget.test.ts",
+      "release/atm-root-drop/tests/cli/close-window-lock-fsync.test.ts",
       "release/atm-root-drop/tests/cli/close-window-residue-diagnosis.test.ts",
       "release/atm-root-drop/tests/cli/closure-acceptance-evidence-gate.test.ts",
       "release/atm-root-drop/tests/cli/closure-delivery-file-coverage.test.ts",
@@ -86806,22 +86828,22 @@
     "contractSurface": "release-manifest.json",
     "rationale": "release/atm-root-drop is generated under the repo ignore boundary; use this list instead of operator memory when staging governed release artifacts."
   },
-  "buildInputsTreeHash": "sha256:eb8a1c0fd8afe7766f501387254c0ea6b17e819de8b81eec709cea54fa14092a",
-  "sealedSourceCommit": "40dc2ba64f283470f3fd9d4e4993128967ef7991",
+  "buildInputsTreeHash": "sha256:6143398da0ee3757a284fbabdec9b22bc63c968b3396522846f54d8a74a51930",
+  "sealedSourceCommit": "92655b07d44ac47513bebf96d40863aff2bd8cbc",
   "buildDecision": "fullRebuild",
   "buildDecisionReason": "build-script-change",
-  "incrementalPlanDigest": "sha256:ab98632dc17f37e65e0462731584c53f2a60ff5fe78e2e2c9681f8cf7c42064f",
-  "tsBuildCacheDigest": "sha256:d9a52f4441a003cc29303585e7c68b7342d551e94a16caaa7f5e56c805dc81c5",
+  "incrementalPlanDigest": "sha256:ed18d5cee92249b78b79907960ee3704c6f646c7bfb186989f40c159e28ffada",
+  "tsBuildCacheDigest": "sha256:f64a90100efcb7ad5f4cd9132f4cef0f391797b5697807c6510005c5b186ee4e",
   "rawTelemetryPolicy": "gitignored-runtime-only",
   "phaseTimingsMs": {
-    "inputHashCalculation": 143,
-    "skipDecision": 166,
-    "worktreeSetup": 425037,
-    "typescriptBuild": 147981,
-    "rootDropReleaseAssembly": 161443,
-    "onefileReleaseAssembly": 133110,
-    "artifactSync": 43697,
+    "inputHashCalculation": 460,
+    "skipDecision": 502,
+    "worktreeSetup": 441543,
+    "typescriptBuild": 170774,
+    "rootDropReleaseAssembly": 253851,
+    "onefileReleaseAssembly": 104697,
+    "artifactSync": 99624,
     "cleanup": 0,
-    "totalElapsed": 1018722
+    "totalElapsed": 1202529
   }
 }
