@@ -537,6 +537,9 @@ export function commitRepoWithTemporaryIndex(input) {
     const tempDir = mkdtempSync(path.join(os.tmpdir(), 'atm-taskflow-commit-index-'));
     const tempIndexFile = path.join(tempDir, 'index');
     const identity = input.actorId ? resolveActorGitIdentityForCommit(input.repoRoot, input.actorId) : null;
+    if (identity && 'warning' in identity)
+        process.stderr.write(`[atm] ${identity.warning}
+`);
     const laneSessionId = input.laneSessionId ?? resolveTaskflowCommitLaneSessionId({ repoRoot: input.repoRoot, actorId: input.actorId, taskId: input.taskId });
     const env = { ...process.env,
         GIT_INDEX_FILE: tempIndexFile, ...(input.actorId ? { ATM_COMMIT_ACTOR_ID: input.actorId } : {}), ...(input.taskId ? { ATM_COMMIT_TASK_ID: input.taskId } : {}), ...(laneSessionId ? { ATM_COMMIT_LANE_SESSION_ID: laneSessionId } : {}), ...(identity?.gitName ? { GIT_AUTHOR_NAME: identity.gitName, GIT_COMMITTER_NAME: identity.gitName } : {}), ...(identity?.gitEmail ? { GIT_AUTHOR_EMAIL: identity.gitEmail, GIT_COMMITTER_EMAIL: identity.gitEmail } : {}) };

@@ -38,3 +38,21 @@ export function readEffectiveGitConfig(cwd, key) {
         return null;
     }
 }
+/**
+ * Identity used when no ATM actor identity exists. Commit paths follow Git's own
+ * precedence (GIT_AUTHOR_* before git config) so a caller's explicit author is not
+ * overwritten, and they report when config attributes the actor to another name.
+ */
+export function resolveFallbackGitIdentity(cwd, actorId, honorGitAuthorEnv) {
+    const envName = honorGitAuthorEnv ? process.env.GIT_AUTHOR_NAME?.trim() || null : null;
+    const envEmail = honorGitAuthorEnv ? process.env.GIT_AUTHOR_EMAIL?.trim() || null : null;
+    const gitName = envName ?? readEffectiveGitConfig(cwd, 'user.name');
+    const gitEmail = envEmail ?? readEffectiveGitConfig(cwd, 'user.email');
+    if (!honorGitAuthorEnv || envName || !gitName || gitName === actorId)
+        return { gitName, gitEmail };
+    return {
+        gitName,
+        gitEmail,
+        warning: `Git author "${gitName}" comes from git config, not from actor "${actorId}". To attribute commits to this actor, run: node atm.mjs identity set --actor ${actorId} --git-name "<name>" --git-email "<email>" --json`,
+    };
+}

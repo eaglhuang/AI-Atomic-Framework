@@ -791,6 +791,7 @@
     "release/atm-root-drop/docs/releases/0.1.33.md",
     "release/atm-root-drop/docs/releases/0.1.34.md",
     "release/atm-root-drop/docs/releases/0.1.35.md",
+    "release/atm-root-drop/docs/releases/0.1.36.md",
     "release/atm-root-drop/docs/reports/TASK-TMP-0007-target-side-attestation.md",
     "release/atm-root-drop/docs/reports/agr-conflict-arbitration-benchmark.md",
     "release/atm-root-drop/docs/reports/atm-2-1-final-closure.md",
@@ -6896,6 +6897,7 @@
     "release/atm-root-drop/tests/cli/git-commit-closeout-only-preflight.test.ts",
     "release/atm-root-drop/tests/cli/git-commit-failure-index-restoration.test.ts",
     "release/atm-root-drop/tests/cli/git-commit-failure-residue-rollback.test.ts",
+    "release/atm-root-drop/tests/cli/git-commit-identity-env.test.ts",
     "release/atm-root-drop/tests/cli/git-commit-nested-failure-recovery.test.ts",
     "release/atm-root-drop/tests/cli/git-commit-nothing-to-commit.test.ts",
     "release/atm-root-drop/tests/cli/git-commit-reports-changes-left-behind.test.ts",
@@ -7773,7 +7775,7 @@
   "copyReport": {
     "schemaId": "atm.rootDropHashCopyReport.v1",
     "copied": 0,
-    "unchanged": 7737,
+    "unchanged": 7739,
     "removed": 0
   },
   "buildMode": "full",
@@ -8653,7 +8655,7 @@
       },
       {
         "path": "compatibility-matrix.json",
-        "digest": "8fcbafeccfb95401cc4c6a34765664cfe567b0edf20c363722fbccd3c33c5b5f",
+        "digest": "09037c22e5668c1186c8ba1e7e4c155f2ecbe8c20799d6d4351312d078325431",
         "origin": "source",
         "inputPaths": [
           "compatibility-matrix.json"
@@ -13873,7 +13875,7 @@
       },
       {
         "path": "docs/governance/atm-bug-and-optimization-backlog.md",
-        "digest": "b72eef365d3918c17c00c50a01093c8e05d4b1688b17480770e485652eacbbef",
+        "digest": "40a05432a1fce50c6deccfebf3feb3f5d8c77eb7805ed52562221aa3e13dc562",
         "origin": "source",
         "inputPaths": [
           "docs/governance/atm-bug-and-optimization-backlog.md"
@@ -14615,6 +14617,15 @@
         "origin": "source",
         "inputPaths": [
           "docs/releases/0.1.35.md"
+        ],
+        "replaceable": true
+      },
+      {
+        "path": "docs/releases/0.1.36.md",
+        "digest": "f90168783e2a0d9529c0bc1cd6ef53431ff7d8cc1cfa528fb93b866b208ee7cf",
+        "origin": "source",
+        "inputPaths": [
+          "docs/releases/0.1.36.md"
         ],
         "replaceable": true
       },
@@ -16303,7 +16314,7 @@
       },
       {
         "path": "examples/atom-evolution-loop/package.json",
-        "digest": "d74d0333dfef2c3d8df9eac76e2add52c0645e059b60996f6937c776744d2762",
+        "digest": "3abc9885ffabed7d75924de009d01bcfeef625b484a54bf43b076df9c7495a9a",
         "origin": "source",
         "inputPaths": [
           "examples/atom-evolution-loop/package.json"
@@ -16456,7 +16467,7 @@
       },
       {
         "path": "examples/hello-world/package.json",
-        "digest": "85a5616042c8c5505674b288fead2fb885144acef4389245d808e2db5d3aaa9b",
+        "digest": "6c43e2c08fa7c0a5bb6df605984970c6d5070a17837c431b515d46ca38123944",
         "origin": "source",
         "inputPaths": [
           "examples/hello-world/package.json"
@@ -16501,7 +16512,7 @@
       },
       {
         "path": "examples/legacy-strangler-minimal/package.json",
-        "digest": "177497044bbf003e6fa4a64bb0799ac5d24bfd30d425b5ddf6b069ff37f0eeec",
+        "digest": "a2adcbf6b97e14a819e39c801bcd2e82898bdfd4e4d8125b3efd03c45b5a68a3",
         "origin": "source",
         "inputPaths": [
           "examples/legacy-strangler-minimal/package.json"
@@ -18724,7 +18735,7 @@
       },
       {
         "path": "package-lock.json",
-        "digest": "6c195d13a1104b651d2bdafb1cd62aed8ed478674fa72ca8068e591d2c28931f",
+        "digest": "7b15d8a7631b698f2cbeeaa417e5c6dd94d4ca73517804d7fd39d4666f959421",
         "origin": "source",
         "inputPaths": [
           "package-lock.json"
@@ -18733,7 +18744,7 @@
       },
       {
         "path": "package.json",
-        "digest": "0143df64d6c7682e78783d883e638ba94526e9581ce9c460021a11174d78af37",
+        "digest": "52f95d249435dd67b799178da4e0766f89651bb866b7e5159e99d293245dae35",
         "origin": "source",
         "inputPaths": [
           "package.json"
@@ -18787,7 +18798,7 @@
       },
       {
         "path": "packages/adapter-local-git/package.json",
-        "digest": "a51588a2f525e71ad40f626ccc53a3cd9181196219833ff29279c2e2a56cee0b",
+        "digest": "b91157ea8a60608d8b2045d207572feada65882e36ea4c8508e790f04ea9b85d",
         "origin": "source",
         "inputPaths": [
           "packages/adapter-local-git/package.json"
@@ -18841,7 +18852,7 @@
       },
       {
         "path": "packages/agent-pack-claude-code/package.json",
-        "digest": "e1627dabc82fccafc76823e73916e5a1f122e5000a5db46f40269e97e6dd0200",
+        "digest": "41901537086a2d6639c02502e919b2f5b1bbe49b95acddbf104a1213c3591e76",
         "origin": "source",
         "inputPaths": [
           "packages/agent-pack-claude-code/package.json"
@@ -18940,7 +18951,7 @@
       },
       {
         "path": "packages/agent-pack-copilot/package.json",
-        "digest": "fa64ab27b2cafc17e62d27847a36775315c6b5c27d065ba765c2615df7e58b4a",
+        "digest": "d141b7fad0b5c055b5fb910781eb68e5d3022ad5c8520063f585fab545916d00",
         "origin": "source",
         "inputPaths": [
           "packages/agent-pack-copilot/package.json"
@@ -18985,7 +18996,7 @@
       },
       {
         "path": "packages/agent-pack-cursor/package.json",
-        "digest": "430868f339dc65c3aca05794d7476d84ac81c10c63cca3fcec5a6aba3f9bb62d",
+        "digest": "7e15e09fbb6d4f837eb2e90113f78b39a1efdeb5de94063f1d8b8e4825ca4e37",
         "origin": "source",
         "inputPaths": [
           "packages/agent-pack-cursor/package.json"
@@ -19030,7 +19041,7 @@
       },
       {
         "path": "packages/agent-pack-gemini/package.json",
-        "digest": "ae13bd2b77564969aa08b6d3cade4bde047537b55d16a7b7493f10042b5f0d90",
+        "digest": "ad240e9185d46e0236a9df7cb23511a88ba196f79586a5ce3977c30c9245cdb4",
         "origin": "source",
         "inputPaths": [
           "packages/agent-pack-gemini/package.json"
@@ -19111,7 +19122,7 @@
       },
       {
         "path": "packages/agent-pack-sdk/package.json",
-        "digest": "f3cb65bc3cf0f84b3e4c86283c148c4e25bdef429b2c0419a5443528b9e86de9",
+        "digest": "99ea1ab6d1e40b10021cec17d40305d9f0905130a3ee41e55945d93eaad18399",
         "origin": "source",
         "inputPaths": [
           "packages/agent-pack-sdk/package.json"
@@ -19174,7 +19185,7 @@
       },
       {
         "path": "packages/agent-pack-windsurf/package.json",
-        "digest": "ac033ae82af8da75f0de9ae593b0ff8b1d577a3c21413fce419b520399e557b7",
+        "digest": "49d4a5b393fbc8539bd5892f90068c431a125e8b789e4585e06e9c6a33bf0cf5",
         "origin": "source",
         "inputPaths": [
           "packages/agent-pack-windsurf/package.json"
@@ -19255,7 +19266,7 @@
       },
       {
         "path": "packages/atm-markdown-task-source/package.json",
-        "digest": "89841d3c6f88288b0b969477c9e64d7b5aa68a6ec9e559908ced775954a1707f",
+        "digest": "86678153df61c6c544f4e5bbcb93e86bd92d3440fcd07fb4c6ece5d48284ac3b",
         "origin": "source",
         "inputPaths": [
           "packages/atm-markdown-task-source/package.json"
@@ -28768,7 +28779,7 @@
       },
       {
         "path": "packages/cli/dist/build-identity.json",
-        "digest": "239485f0f07ccc6372c8308943b3f529d8f5f68a74b3bc29f1befd3db3aa6799",
+        "digest": "356f16e2ec1ed617cebc9a9804000f15a127710b070077bfbb78a5fec240cf77",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/build-identity.json"
@@ -30847,7 +30858,7 @@
       },
       {
         "path": "packages/cli/dist/commands/git-governance/implementation/commit-command.js",
-        "digest": "d962cb056ebd590c24a4047ebe4d7d95e411c64b032ec83cd7e1d9701fbd2509",
+        "digest": "423b824d37547f66c4c8c397bcc34868e198b100d761e10a00ca473930e651bf",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/commands/git-governance/implementation/commit-command.js"
@@ -30856,7 +30867,7 @@
       },
       {
         "path": "packages/cli/dist/commands/git-governance/implementation/commit-execution.js",
-        "digest": "4db962c1c113a619539287f515754bb7c671cedeaef94f7146ab847971209b23",
+        "digest": "6315735cc5c204bfbe990d7a7bd5ce1765146b9b8c42fad84cf6eb95e69dce0f",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/commands/git-governance/implementation/commit-execution.js"
@@ -30919,7 +30930,7 @@
       },
       {
         "path": "packages/cli/dist/commands/git-governance/implementation/git-config-port.js",
-        "digest": "03a701726ee2449c5994b7a0e37f3f2f65b5bf956ec071d13958cdbc13146734",
+        "digest": "94a151d57ea00137d1e6a367e92b921f44a2ab4dc9a39e184762abd158c45653",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/commands/git-governance/implementation/git-config-port.js"
@@ -30982,7 +30993,7 @@
       },
       {
         "path": "packages/cli/dist/commands/git-governance/implementation/identity-check-command.js",
-        "digest": "19963d099cfe7577aeb0c5c933182e12fa31b10415446b6e6db29e948a34184a",
+        "digest": "98176ffb2193761d395956a4e229443159b7e082665e3d684ebf01c836ec066d",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/commands/git-governance/implementation/identity-check-command.js"
@@ -33187,7 +33198,7 @@
       },
       {
         "path": "packages/cli/dist/commands/taskflow/commit-bundle-assembly.js",
-        "digest": "883956a32836ed2369f66012cdcf515d3a4028586778247bfc895441ce204287",
+        "digest": "9c14c46ad9f92b8acea0aacd8e23969f9ac1b2c5c3605d8a32f7178b152bccc0",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/commands/taskflow/commit-bundle-assembly.js"
@@ -35032,7 +35043,7 @@
       },
       {
         "path": "packages/cli/dist/npm-runtime/build-identity.json",
-        "digest": "dc5b2f0f0b5e076f5bf665cb4e2c755ab9d61dea701a574f9a21c4f885fbe04f",
+        "digest": "a995cc79ee1f67aa76ca9c8f22714fa9925e90e428884dc818ad528acaa8abfd",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/npm-runtime/build-identity.json"
@@ -35761,7 +35772,7 @@
       },
       {
         "path": "packages/cli/dist/npm-runtime/manifest.json",
-        "digest": "9da44d9cef03b836d21dde616787ec66c43c688d322eee6164e301cfe9c85cad",
+        "digest": "a9238893bf3d15c006ec2d04df5f9b299c8b070f687f14dfa184c99c07ad5dec",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/npm-runtime/manifest.json"
@@ -35770,7 +35781,7 @@
       },
       {
         "path": "packages/cli/dist/npm-runtime/runtime.mjs",
-        "digest": "4b849bc3c489248b0f5f99d3708f02e4dd4a880828285c9c193eaa390b6fba1f",
+        "digest": "8e3a0a7cfd6518198befb7247a65611d3e151f4920a5243f65b4d53e751576c9",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/npm-runtime/runtime.mjs"
@@ -36157,7 +36168,7 @@
       },
       {
         "path": "packages/cli/package.json",
-        "digest": "5f56402ea200060d8d2810993416e2805bc575189b8751ccf6fb980df384a309",
+        "digest": "cbe9e1f1c086da1971841650613f1fb6de3b63bee2bb99ed5914938137fcd67a",
         "origin": "source",
         "inputPaths": [
           "packages/cli/package.json"
@@ -38641,7 +38652,7 @@
       },
       {
         "path": "packages/cli/src/commands/git-governance/implementation/commit-command.ts",
-        "digest": "b3c7dfe3a2ba1f17c0c2ab2fd1cc8bea41bf0fe1a682950f40ec2a4587d4baaa",
+        "digest": "beab3b2aff55b577fa36d895859abb0bcdf4f7a6816e9e61ae05d4e0eb31c39a",
         "origin": "source",
         "inputPaths": [
           "packages/cli/src/commands/git-governance/implementation/commit-command.ts"
@@ -38659,7 +38670,7 @@
       },
       {
         "path": "packages/cli/src/commands/git-governance/implementation/commit-execution.ts",
-        "digest": "735c0615894eebe9602348a7b3ae08eb261aebbf9758709945a936fc642772fe",
+        "digest": "f32cf4bfe4eda3829c011d535d5cd83a2c267e786d66452e258bb87b40a8e441",
         "origin": "source",
         "inputPaths": [
           "packages/cli/src/commands/git-governance/implementation/commit-execution.ts"
@@ -38731,7 +38742,7 @@
       },
       {
         "path": "packages/cli/src/commands/git-governance/implementation/git-config-port.ts",
-        "digest": "8ac90888d29dc1738b0c816d51b31a9fd92861b7b9439c6cc05fa68625cdf79c",
+        "digest": "dc909017e01dd17d5aff1da6a43fa19cca20b301ddf693e8a324bd0e2fe9c2af",
         "origin": "source",
         "inputPaths": [
           "packages/cli/src/commands/git-governance/implementation/git-config-port.ts"
@@ -38821,7 +38832,7 @@
       },
       {
         "path": "packages/cli/src/commands/git-governance/implementation/identity-check-command.ts",
-        "digest": "0014b8452ce1467a5e9b5265cf2b57de2916c7077992cbeb262d4496ac527bb7",
+        "digest": "9d1a2e09b4db1e0916231fe8e6cf6cc5682ff3d80e1db8ba75e1f62cc92a59bd",
         "origin": "source",
         "inputPaths": [
           "packages/cli/src/commands/git-governance/implementation/identity-check-command.ts"
@@ -41728,7 +41739,7 @@
       },
       {
         "path": "packages/cli/src/commands/taskflow/commit-bundle-assembly.ts",
-        "digest": "0a687918ce037e357bc27ccd4bc323c976b23c2860f5c36bc3519b140e8fbb0c",
+        "digest": "3103e1f4c234d5a161cd8bf1a4cc4c95cb28318bb3813df3ceb8326597e5179e",
         "origin": "source",
         "inputPaths": [
           "packages/cli/src/commands/taskflow/commit-bundle-assembly.ts"
@@ -51322,7 +51333,7 @@
       },
       {
         "path": "packages/core/package.json",
-        "digest": "b944c321da31f000aff33b46ddc83891e8225959faa477225cefb09fedefc3ca",
+        "digest": "4dbacc7806f39c8f32376ef047ece128953544c5ece1ded64014fc53bcf589b3",
         "origin": "source",
         "inputPaths": [
           "packages/core/package.json"
@@ -55525,7 +55536,7 @@
       },
       {
         "path": "packages/create-atm/dist/build-identity.json",
-        "digest": "57175e7d13f3dfbf7adbf41f104bdfa07063ce9206ca11c89231ada0b9815067",
+        "digest": "4e041e1d23a43facf1f9914ef421a54b40ed92151026b647013fdaf32a536a6e",
         "origin": "source",
         "inputPaths": [
           "packages/create-atm/dist/build-identity.json"
@@ -55552,7 +55563,7 @@
       },
       {
         "path": "packages/create-atm/package.json",
-        "digest": "0a62ce97c116b55305e5189ea1bc79eb8f9f2f1b7971426fc51f4bb63e3e76a9",
+        "digest": "247b0952f950daa2e95a703f6d385f9645acea405f5c02800293ce12c958e444",
         "origin": "source",
         "inputPaths": [
           "packages/create-atm/package.json"
@@ -55606,7 +55617,7 @@
       },
       {
         "path": "packages/integration-claude-code/package.json",
-        "digest": "50223262292c143a5b1ed20c1c7b89c2bfae2c85fc8ee3934566778ea9853b3e",
+        "digest": "fcc9259cac6d05b12d3af40dd9a1b888ac14297139a11158733740b2ca5ee0b6",
         "origin": "source",
         "inputPaths": [
           "packages/integration-claude-code/package.json"
@@ -55651,7 +55662,7 @@
       },
       {
         "path": "packages/integration-codex/package.json",
-        "digest": "6290092b2bcd145b0e50ab0453f0346bccf76faa0d972cf457d93c708c9bbbd4",
+        "digest": "48ae41bbdf0696b657d224d77229688a55fc9212e60de4c49e06cb2a717c7441",
         "origin": "source",
         "inputPaths": [
           "packages/integration-codex/package.json"
@@ -55696,7 +55707,7 @@
       },
       {
         "path": "packages/integration-copilot/package.json",
-        "digest": "4938535d9448042b399423d60f97f63f26ed9c25e759909473ede1ee90f41aa8",
+        "digest": "f2f5741000dfc0adb50fa0ed95b9a07ee831b9dc78af787b5adfbecf8437c297",
         "origin": "source",
         "inputPaths": [
           "packages/integration-copilot/package.json"
@@ -55741,7 +55752,7 @@
       },
       {
         "path": "packages/integration-cursor/package.json",
-        "digest": "0d9b825c29651daeef0d35efc5c1c89087b9274de1826e59ab7b4a79b4bf798d",
+        "digest": "ba5bfd7b6586f2b04a0a267f748485b5c2f23eac7c17209d6703e093a7fcd2e8",
         "origin": "source",
         "inputPaths": [
           "packages/integration-cursor/package.json"
@@ -55786,7 +55797,7 @@
       },
       {
         "path": "packages/integration-gemini/package.json",
-        "digest": "c1dc520ae6f0931215349bb39c9ccf3e970437199d758bccc08c29348c4f167a",
+        "digest": "259c3dc5431c768dac9c421b522729f6644de3a791c5aba57c20e59545638229",
         "origin": "source",
         "inputPaths": [
           "packages/integration-gemini/package.json"
@@ -56146,7 +56157,7 @@
       },
       {
         "path": "packages/integrations-core/package.json",
-        "digest": "9528caf31e5ffa4da4db0eceeef0fa398a3b61a9f1c01b1f5de0fea2f6a4d179",
+        "digest": "3f7e12adaf6623fa184709781821d7e7123b0445f1619b235b86bd3f8881a15e",
         "origin": "source",
         "inputPaths": [
           "packages/integrations-core/package.json"
@@ -56686,7 +56697,7 @@
       },
       {
         "path": "packages/language-csharp/package.json",
-        "digest": "ddcee7effdbc3ca6eec1e4224623df71f632fe104d7c79af5ac7e402ca5d58a5",
+        "digest": "3b187ce41ea7f373a2b4a355cfd6024a9b5682a97129fc8793457946bd8fb711",
         "origin": "source",
         "inputPaths": [
           "packages/language-csharp/package.json"
@@ -56758,7 +56769,7 @@
       },
       {
         "path": "packages/language-js/package.json",
-        "digest": "d4795c82a6b6102da21194a787a41533ce2316ca860e9a2baba1c9bfd260f6db",
+        "digest": "aace009cfbba07a913ca176ffb3f11eb3b85d25e828eb1fcf1e9f3a06edc0818",
         "origin": "source",
         "inputPaths": [
           "packages/language-js/package.json"
@@ -56983,7 +56994,7 @@
       },
       {
         "path": "packages/language-python/package.json",
-        "digest": "0467df9353d1c41a514bfb74b215bac34169c1d796cfd1cf6f2b891e53792b15",
+        "digest": "b4c5422f499b9cdf36d6a797a5ca15205b7eda0f1755f71d5e25d20f43ea31e2",
         "origin": "source",
         "inputPaths": [
           "packages/language-python/package.json"
@@ -57316,7 +57327,7 @@
       },
       {
         "path": "packages/plugin-behavior-pack/package.json",
-        "digest": "ed204a931b7c223ee1155f546f395ee59e48bbac0ca3f4f309c1a4ea237cec36",
+        "digest": "39322f93b3e46cfab627aa3f314ade36123fe45ec3ac8ade995e2062cbccd411",
         "origin": "source",
         "inputPaths": [
           "packages/plugin-behavior-pack/package.json"
@@ -57451,7 +57462,7 @@
       },
       {
         "path": "packages/plugin-experience-loop/package.json",
-        "digest": "57229294067b64039d64af52a90d43ddd2f5e79cfcd787ec68ba52599a3fc92d",
+        "digest": "a405ffa4266bcdfc652298dcdfa0b9e8bfe6e6ca56901036785b0f3f1a6af639",
         "origin": "source",
         "inputPaths": [
           "packages/plugin-experience-loop/package.json"
@@ -57766,7 +57777,7 @@
       },
       {
         "path": "packages/plugin-governance-local/package.json",
-        "digest": "985462a8c50a4f7a7a2472dc6c0cd0c7312fd69477f9c01c4fc7727152be5250",
+        "digest": "8cedf366f898ac9357a55a1aa1a250c69f89fee08258928a79d89d7d28531b85",
         "origin": "source",
         "inputPaths": [
           "packages/plugin-governance-local/package.json"
@@ -57982,7 +57993,7 @@
       },
       {
         "path": "packages/plugin-human-review/package.json",
-        "digest": "e8cb3250a546971fd420944de99c57d35a4d6cfecf7e9f74a1e75eeb04901205",
+        "digest": "c40ec90c6bc64b40f64b2245d341f494e51d55b89ad9e69b639c065617cb0177",
         "origin": "source",
         "inputPaths": [
           "packages/plugin-human-review/package.json"
@@ -58108,7 +58119,7 @@
       },
       {
         "path": "packages/plugin-review-advisory/package.json",
-        "digest": "3c86799e4e321d9b66ac5c979cc4d57df14e75b45862d68cecc07116eeee87d0",
+        "digest": "ddb9f618b66248d1ef088cee9cd7843ba679b3324c5748681b6d426c01c9a416",
         "origin": "source",
         "inputPaths": [
           "packages/plugin-review-advisory/package.json"
@@ -58234,7 +58245,7 @@
       },
       {
         "path": "packages/plugin-rule-guard/package.json",
-        "digest": "9549556925243e6bff99f98d366d8bb6957303c35cdfdd6b2b2c44329142264e",
+        "digest": "9091d9e57237742dec21fa37ef971f4e57df5384da126561c9da2acbdc5dd212",
         "origin": "source",
         "inputPaths": [
           "packages/plugin-rule-guard/package.json"
@@ -58720,7 +58731,7 @@
       },
       {
         "path": "packages/plugin-sdk/package.json",
-        "digest": "2bfdc8cf65e8e8162027797fe95040e47eed83a033a1f1ee67c5a629753c85e0",
+        "digest": "7787b950f778e0068ea9eec08761116f3cc2622bb3d3347fba0dbb9f3e7bb8fc",
         "origin": "source",
         "inputPaths": [
           "packages/plugin-sdk/package.json"
@@ -69555,6 +69566,15 @@
         "replaceable": true
       },
       {
+        "path": "tests/cli/git-commit-identity-env.test.ts",
+        "digest": "1ef30ca0fb59523b5cffc82d4604a247ae981165f3dfc75b07ed76bd27e2a0de",
+        "origin": "source",
+        "inputPaths": [
+          "tests/cli/git-commit-identity-env.test.ts"
+        ],
+        "replaceable": true
+      },
+      {
         "path": "tests/cli/git-commit-nested-failure-recovery.test.ts",
         "digest": "4da03af815a2a6cbea4ce59dc427b59c1d980266f06167ad8969320c18ffd44e",
         "origin": "source",
@@ -77412,7 +77432,7 @@
         "replaceable": true
       }
     ],
-    "treeDigest": "sha256:a98e7788475394282e1a229cd1d7142a8ac9285f2182394223c21c154efc3ff8"
+    "treeDigest": "sha256:ce875b6036e393c36d4b59a948e33b825bd9a84aece0c55487c034ba94381d28"
   },
   "runnerSourceSeal": {
     "schemaId": "atm.runnerSourceSeal.v1",
@@ -79079,7 +79099,7 @@
       "tsconfig.build.json",
       "tsconfig.json"
     ],
-    "digest": "sha256:b875116c2a5c3729a711a01a45c35e8fcfecfb4b05a65290a098a9fae436befc"
+    "digest": "sha256:7432b76071b638b94e06479ab570a7d0481d0a2bb94de31387b51e1805ba1aca"
   },
   "stagingContract": {
     "schemaId": "atm.generatedArtifactStaging.v1",
@@ -79844,6 +79864,7 @@
       "release/atm-root-drop/docs/releases/0.1.33.md",
       "release/atm-root-drop/docs/releases/0.1.34.md",
       "release/atm-root-drop/docs/releases/0.1.35.md",
+      "release/atm-root-drop/docs/releases/0.1.36.md",
       "release/atm-root-drop/docs/reports/TASK-TMP-0007-target-side-attestation.md",
       "release/atm-root-drop/docs/reports/agr-conflict-arbitration-benchmark.md",
       "release/atm-root-drop/docs/reports/atm-2-1-final-closure.md",
@@ -85949,6 +85970,7 @@
       "release/atm-root-drop/tests/cli/git-commit-closeout-only-preflight.test.ts",
       "release/atm-root-drop/tests/cli/git-commit-failure-index-restoration.test.ts",
       "release/atm-root-drop/tests/cli/git-commit-failure-residue-rollback.test.ts",
+      "release/atm-root-drop/tests/cli/git-commit-identity-env.test.ts",
       "release/atm-root-drop/tests/cli/git-commit-nested-failure-recovery.test.ts",
       "release/atm-root-drop/tests/cli/git-commit-nothing-to-commit.test.ts",
       "release/atm-root-drop/tests/cli/git-commit-reports-changes-left-behind.test.ts",
@@ -86828,22 +86850,22 @@
     "contractSurface": "release-manifest.json",
     "rationale": "release/atm-root-drop is generated under the repo ignore boundary; use this list instead of operator memory when staging governed release artifacts."
   },
-  "buildInputsTreeHash": "sha256:6143398da0ee3757a284fbabdec9b22bc63c968b3396522846f54d8a74a51930",
-  "sealedSourceCommit": "92655b07d44ac47513bebf96d40863aff2bd8cbc",
+  "buildInputsTreeHash": "sha256:7a6e8a9282f97b724b025aa6999b8a9d5fdd4fe5a3f01de05927b9b90b40eddb",
+  "sealedSourceCommit": "c1de7e417a61b931f0f76d16b5a7885883c31296",
   "buildDecision": "fullRebuild",
-  "buildDecisionReason": "build-script-change",
-  "incrementalPlanDigest": "sha256:ed18d5cee92249b78b79907960ee3704c6f646c7bfb186989f40c159e28ffada",
-  "tsBuildCacheDigest": "sha256:f64a90100efcb7ad5f4cd9132f4cef0f391797b5697807c6510005c5b186ee4e",
+  "buildDecisionReason": "root-config-change",
+  "incrementalPlanDigest": "sha256:69ee6d5ce87668930c9a484bf9d6e51c74fd5a815e80a1845127eb8e6a24f8e8",
+  "tsBuildCacheDigest": "sha256:0becbcfc24b6cf5ec57372dacbb69f747c4115626f755503ae113a0c307c85cd",
   "rawTelemetryPolicy": "gitignored-runtime-only",
   "phaseTimingsMs": {
-    "inputHashCalculation": 460,
-    "skipDecision": 502,
-    "worktreeSetup": 441543,
-    "typescriptBuild": 170774,
-    "rootDropReleaseAssembly": 253851,
-    "onefileReleaseAssembly": 104697,
-    "artifactSync": 99624,
+    "inputHashCalculation": 141,
+    "skipDecision": 942,
+    "worktreeSetup": 609235,
+    "typescriptBuild": 128490,
+    "rootDropReleaseAssembly": 196352,
+    "onefileReleaseAssembly": 189271,
+    "artifactSync": 127707,
     "cleanup": 0,
-    "totalElapsed": 1202529
+    "totalElapsed": 1374988
   }
 }
