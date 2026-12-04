@@ -40,7 +40,7 @@ function taskFamily(repoName) {
     const family = repoName.toUpperCase().replace(/[^A-Z0-9]+/g, '').slice(0, 8);
     return /^[A-Z]/.test(family) ? family : 'APP';
 }
-function isFrameworkRepository(cwd) {
+export function isFrameworkRepository(cwd) {
     try {
         return JSON.parse(readFileSync(path.join(cwd, 'package.json'), 'utf8')).name === 'ai-atomic-framework';
     }

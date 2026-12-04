@@ -10,6 +10,7 @@ import { getCommandSpec } from '../command-specs.js';
 import { buildResidueDiagnosisEvidence, generateTaskCard, loadTaskDocumentOrThrow, runTasks, runTasksRosterUpdate } from '../tasks/public-surface.js';
 import { authorizeLaneCapability } from '../lane-session/capability-authority.js';
 import { describeMissingGitBase } from '../shared/git-base-remediation.js';
+import { isFrameworkRepository } from '../bootstrap-taskflow-profile.js';
 import { buildTaskflowOpenCommand, collectDelegatedOpenWriteGaps } from './open-command.js';
 import { assertClosebackPlanningPathReady, buildCloseBackendArgv, buildClosebackPlan, buildCloseWriteRollbackSnapshot, buildTaskflowCloseDiagnostics, executeCloseWriteCommitPhase, inspectObservedTaskEvidence, resolveClosebackPlanningPath, resolveCloseWriteSupport, capturePlanningCardSnapshot, applyPlanningCardCloseback, resolvePlanningRosterPaths } from './closeback-orchestration.js';
 import { buildAutoEvidencePlan, executeAutoEvidencePlan } from '../evidence.js';
@@ -385,11 +386,11 @@ function resolveTaskflowOpenOutputRoot(input) {
         return input.cwd;
     return resolveProfileRepoRoot(input.profilePath, input.cwd);
 }
-function csvOption(value) { return String(value ?? '').split(',').map((entry) => entry.trim()).filter(Boolean); } /** ATM's built-in opener writes a repository-neutral adopter card owned by the opening actor; the AI must declare the card's scope and validators because the card is the delivery contract. */
-function builtinOpenerCardFields(input) { const options = input.parsed.options; if (input.delegationContract.openerPath !== BUILTIN_TASKFLOW_OPENER)
-    return { templateKey: input.template }; const scopePaths = csvOption(options.scopePath).map((entry) => entry.replace(/\\/g, '/').replace(/^\.\//, '')); const validators = csvOption(options.validator); const owner = String(options.actor ?? process.env.ATM_ACTOR_ID ?? '').trim(); /* Name only the flags actually missing: the old text always listed --scope-path and --validator, even when only --actor was absent. */ /* Name only the flags actually missing: the old text always listed --scope-path and --validator, even when only --actor was absent. */ const missingFlags = [...(!owner ? ['--actor'] : []), ...(scopePaths.length === 0 ? ['--scope-path'] : []), ...(validators.length === 0 ? ['--validator'] : [])]; if (missingFlags.length > 0) {
+function csvOption(value) { return String(value ?? '').split(',').map((entry) => entry.trim()).filter(Boolean); } /** The framework card template names the framework repository, so any other repository gets a repository-neutral card named after the profile's ownerRepo. ATM's built-in opener also requires the opening actor to declare the card's scope and validators because the card is the delivery contract. */
+function builtinOpenerCardFields(input) { const options = input.parsed.options; const builtin = input.delegationContract.openerPath === BUILTIN_TASKFLOW_OPENER; if (!builtin && (options.template || isFrameworkRepository(input.cwd)))
+    return { templateKey: input.template }; const scopePaths = csvOption(options.scopePath).map((entry) => entry.replace(/\\/g, '/').replace(/^\.\//, '')); const validators = csvOption(options.validator); const owner = String(options.actor ?? process.env.ATM_ACTOR_ID ?? '').trim(); /* Name only the flags actually missing: the old text always listed --scope-path and --validator, even when only --actor was absent. */ /* Name only the flags actually missing: the old text always listed --scope-path and --validator, even when only --actor was absent. */ const missingFlags = [...(!owner ? ['--actor'] : []), ...(scopePaths.length === 0 ? ['--scope-path'] : []), ...(validators.length === 0 ? ['--validator'] : [])]; if (builtin && missingFlags.length > 0) {
     throw new CliError('ATM_CLI_USAGE', `taskflow open --write with the built-in opener is missing ${missingFlags.join(', ')}. The task card is the delivery contract: --actor names its owner, --scope-path the files it may change, and --validator the commands that prove it.`, { exitCode: 2, details: { missingFlags: missingFlags.map((flag) => flag.split(' ')[0]), requiredFlags: ['--actor', '--scope-path', '--validator'], optionalFlags: ['--goal'] } });
-} return { templateKey: options.template ? input.template : 'adopter-task', owner, repoName: path.basename(input.openOutputRoot), scopePaths, validators, goal: options.goal ? String(options.goal) : undefined }; }
+} return { templateKey: options.template ? input.template : 'adopter-task', owner, repoName: input.ownerRepo ?? path.basename(input.openOutputRoot), scopePaths, validators, goal: options.goal ? String(options.goal) : undefined }; }
 function resolveOutputAbsolute(root, outputPath) { return path.isAbsolute(outputPath) ? path.resolve(outputPath) : path.resolve(root, outputPath); }
 function runGitOrThrow(cwd, args) {
     execFileSync('git', [...args], { cwd, encoding: 'utf8',
@@ -782,7 +783,7 @@ export async function runTaskflow(argv = []) {
         const hadExistingTarget = existsSync(targetAbsolute);
         let generated = null;
         if (!hadExistingTarget) {
-            generated = await generateTaskCard({ cwd: openOutputRoot, taskId: resolved.taskId, title, outputPath: resolved.outputPath, ...builtinOpenerCardFields({ parsed, delegationContract, template, openOutputRoot }) });
+            generated = await generateTaskCard({ cwd: openOutputRoot, taskId: resolved.taskId, title, outputPath: resolved.outputPath, ...builtinOpenerCardFields({ parsed, delegationContract, template, cwd, ownerRepo: profileData?.ownerRepo ?? null, openOutputRoot }) });
             mkdirSync(path.dirname(targetAbsolute), { recursive: true });
             writeFileSync(targetAbsolute, generated.content, 'utf8');
         }
