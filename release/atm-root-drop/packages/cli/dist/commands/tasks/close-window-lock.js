@@ -1,8 +1,9 @@
 import { writeCloseAtomic } from '../taskflow/close-attempt.js';
 import { assertActiveCloseLease } from '../taskflow/close-transaction-mutex.js';
 import { execFileSync } from 'node:child_process';
-import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, unlinkSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
+import { fsyncBestEffort } from '../../_vendor/core/dist/broker/fsync-best-effort.js';
 import { normalizeTaskId } from './task-import-validators.js';
 import { normalizeRelativePath } from './task-file-io-helpers.js';
 import { CliError, quoteCliValue, relativePathFrom } from '../shared.js';
@@ -463,8 +464,8 @@ export function readCloseWindowStagedIndexLockReport(cwd) {
     return readCloseWindowStagedIndexLock(cwd);
 }
 function persistCloseWindow(file, content) { assertActiveCloseLease(); writeCloseAtomic(file, content); }
-function syncCloseWindowPath(file) { assertActiveCloseLease(); const fd = openSync(file, 'r'); try {
-    fsyncSync(fd);
+function syncCloseWindowPath(file) { assertActiveCloseLease(); const fd = openSync(file, process.platform === 'win32' ? 'r+' : 'r'); try {
+    fsyncBestEffort(fd);
 }
 finally {
     closeSync(fd);
