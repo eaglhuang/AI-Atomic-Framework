@@ -379,7 +379,7 @@ export function executeGitCommit(options, context) {
         command: "git",
         cwd: options.cwd,
         messages: [
-            message("info", "ATM_GIT_COMMIT_OK", "ATM git commit wrapper created a commit with governed author and trailers.", {
+            message("info", "ATM_GIT_COMMIT_OK", ["ATM git commit wrapper created a commit with governed author and trailers.", profile.warning].filter(Boolean).join(" "), {
                 actorId,
                 taskId: options.taskId,
                 sessionId: session?.sessionId ?? null,

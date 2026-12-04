@@ -84,6 +84,7 @@ const actorRecord = findActorByResolvedId(options.cwd, resolvedActor);
 const profile = resolveGitIdentityProfile(options.cwd, actorId, actorRecord, {
     explicitGitName: options.gitName,
     explicitGitEmail: options.gitEmail,
+    honorGitAuthorEnv: true,
   });
 
 if (!profile.gitName || !profile.gitEmail) {

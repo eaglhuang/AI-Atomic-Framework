@@ -9,7 +9,7 @@ import { inspectCurrentBranchCommitQueueStatus } from './branch-commit-window.js
 import { laneSessionIdFromRecord } from './command-router.js';
 import { inspectCloseCommitWindowStagedArtifacts } from './git-index-transaction.js';
 import { inspectStdinPathspecGitAddProcesses, readGitCommitAttemptStatus } from './git-process-port.js';
-import { readEffectiveGitConfig, readGitConfig, writeGitConfig } from './git-config-port.js';
+import { readGitConfig, resolveFallbackGitIdentity, writeGitConfig } from './git-config-port.js';
 import { readHeadCommitMessage } from './push-command.js';
 import { inspectHistoricalLedgerRestoreStagedArtifacts, inspectMirrorSyncOnlyStagedArtifacts } from './record-bundle-inspection.js';
 export function resolveActorGitIdentityForCommit(cwd, actorId) {
@@ -17,7 +17,7 @@ export function resolveActorGitIdentityForCommit(cwd, actorId) {
     const actorRecord = resolvedActor
         ? findActorByResolvedId(cwd, resolvedActor)
         : null;
-    return resolveGitIdentityProfile(cwd, actorId, actorRecord);
+    return resolveGitIdentityProfile(cwd, actorId, actorRecord, { honorGitAuthorEnv: true });
 }
 export function evaluateGitGovernanceCheck(input) {
     const cwd = path.resolve(input.cwd);
@@ -313,10 +313,7 @@ export function resolveGitIdentityProfile(cwd, actorId, actorRecord, overrides =
     }
     // Last resort: the user's own git identity, so the first governed commit
     // does not demand a separate `identity set` step.
-    return {
-        gitName: readEffectiveGitConfig(cwd, "user.name"),
-        gitEmail: readEffectiveGitConfig(cwd, "user.email"),
-    };
+    return resolveFallbackGitIdentity(cwd, actorId, overrides?.honorGitAuthorEnv === true);
 }
 export function writePreparedRuntimeIdentity(cwd, actorId, gitName, gitEmail, actorRecord) {
     const defaultIdentity = readRuntimeIdentityDefault(cwd);

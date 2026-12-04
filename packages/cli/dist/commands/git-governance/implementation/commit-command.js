@@ -42,6 +42,7 @@ export function runGitCommit(options) {
     const profile = resolveGitIdentityProfile(options.cwd, actorId, actorRecord, {
         explicitGitName: options.gitName,
         explicitGitEmail: options.gitEmail,
+        honorGitAuthorEnv: true,
     });
     if (!profile.gitName || !profile.gitEmail) {
         throw new CliError("ATM_GIT_COMMIT_IDENTITY_MISSING", "git commit requires a resolved git identity profile. Run identity set or actor register first.", {

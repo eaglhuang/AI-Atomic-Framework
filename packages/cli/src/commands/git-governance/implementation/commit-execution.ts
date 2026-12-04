@@ -495,7 +495,7 @@ return makeResult({
       message(
         "info",
         "ATM_GIT_COMMIT_OK",
-        "ATM git commit wrapper created a commit with governed author and trailers.",
+        ["ATM git commit wrapper created a commit with governed author and trailers.", profile.warning].filter(Boolean).join(" "),
         {
           actorId,
           taskId: options.taskId,
