@@ -41,7 +41,7 @@ function taskFamily(repoName: string) {
   return /^[A-Z]/.test(family) ? family : 'APP';
 }
 
-function isFrameworkRepository(cwd: string) {
+export function isFrameworkRepository(cwd: string) {
   try {
     return JSON.parse(readFileSync(path.join(cwd, 'package.json'), 'utf8')).name === 'ai-atomic-framework';
   } catch {
