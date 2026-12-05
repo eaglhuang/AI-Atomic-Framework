@@ -9,7 +9,7 @@ import { detectEvidencePatterns } from '../packages/plugin-sdk/src/detector/evid
 import { metricsToProposalDraft } from '../packages/core/src/upgrade/metrics-to-proposal.ts';
 import { proposeAtomicUpgrade } from '../packages/core/src/upgrade/propose.ts';
 import { scanEvidencePatternReports } from '../packages/core/src/upgrade/evolution-draft.ts';
-import { createTempWorkspace } from './temp-root.ts';
+import { createTempWorkspace, initializeGitRepository } from './temp-root.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const mode = process.argv.includes('--mode')
@@ -402,6 +402,9 @@ const tempRoot = createTempWorkspace('atm-upgrade-hard-stop-');
 try {
   const governedRepo = path.join(tempRoot, 'repo');
   mkdirSync(path.join(governedRepo, '.atm', 'runtime', 'budget'), { recursive: true });
+  // The temp workspace lives inside this repository; without its own Git root the CLI
+  // resolves the enclosing framework root and reads the wrong budget policy.
+  initializeGitRepository(governedRepo);
   writeFileSync(path.join(governedRepo, '.atm', 'runtime', 'budget', 'default-policy.json'), `${JSON.stringify({
     policyId: 'default-policy',
     generatedAt: '2026-01-01T00:00:00.000Z',
