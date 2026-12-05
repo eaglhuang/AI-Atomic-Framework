@@ -197,3 +197,24 @@ test('post-seal candidate-index replacement cannot return successful attribution
     assert.equal(readFileSync(path.join(root, target), 'utf8'), 'foreign index bytes\n');
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+test('preview refuses a release mirror the claim does not declare, like the sealed commit does', () => {
+  const source = 'packages/cli/src/atm.ts';
+  const mirror = `release/atm-root-drop/${source}`;
+  const root = fixture(source);
+  try {
+    put(root, source, 'export const changed = true;\n');
+    put(root, mirror, 'export const changed = true;\n');
+    git(root, 'add', '--', source, mirror);
+    const before = git(root, 'rev-parse', 'HEAD');
+    const index = git(root, 'ls-files', '--stage');
+    const preview = cli(root, 'git', 'commit', '--actor', actor, '--message', 'must refuse mirror', '--auto-stage', '--dry-run');
+    assert.equal(preview.ok, false, JSON.stringify(preview));
+    assert.equal(preview.messages[0].code, 'ATM_GIT_COMMIT_FRAMEWORK_CLAIM_REQUIRED', JSON.stringify(preview));
+    assert.deepEqual(preview.messages[0].data.undeclaredFiles, [mirror]);
+    const result = cli(root, 'git', 'commit', '--actor', actor, '--message', 'must refuse mirror', '--auto-stage');
+    assert.equal(result.ok, false, JSON.stringify(result));
+    assert.equal(git(root, 'rev-parse', 'HEAD'), before);
+    assert.equal(git(root, 'ls-files', '--stage'), index);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});

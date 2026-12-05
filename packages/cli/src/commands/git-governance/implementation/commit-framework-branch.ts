@@ -18,7 +18,7 @@ import { CliError, makeResult, message, quoteCliValue } from '../../shared.ts';
 import { buildCopyableGitCommitCommand, readStagedFiles } from './git-index-transaction.ts';
 import { autoStageFrameworkClaimFiles, frameworkTempTaskId, inspectFrameworkScopedUnstagedCommit, isFrameworkGeneratedArtifactAllowed, isIgnorableFrameworkCommitStagingSideEffect, readActiveFrameworkClaimFiles, readReleaseGeneratedArtifactPaths } from './task-scope-staging.ts';
 import { resolveCandidateAttribution } from './candidate-attribution.ts';
-import { resolveFrameworkTempPublicationCapability } from '../../framework-development/framework-temp-publication-capability.ts';
+import { frameworkTempPublicationCapabilityCovers, resolveFrameworkTempPublicationCapability } from '../../framework-development/framework-temp-publication-capability.ts';
 import { isCommitAttributionSideEffectPath } from './git-process-port.ts';
 
 type LegacyValue = ReturnType<typeof JSON.parse>;
@@ -84,6 +84,25 @@ if (usesFrameworkClaimCommit) {
               outOfScopeStagedFiles:
                 frameworkStagingInspection.outOfScopeStagedFiles,
               requiredCommand: `node atm.mjs git commit --actor ${quoteCliValue(actorId)} --message ${quoteCliValue(options.message)} --auto-stage --defer-foreign-staged --json`,
+            },
+          },
+        );
+      }
+      // The preview must refuse what sealing would refuse, before anything is staged.
+      const undeclaredFiles = capability
+        ? selectFrameworkClaimCommitFiles(uniqueSorted([...readStagedFiles(options.cwd), ...autoStagedFrameworkPaths]))
+          .filter((filePath) => !frameworkTempPublicationCapabilityCovers(capability, [filePath]))
+        : [];
+      if (undeclaredFiles.length > 0) {
+        throw new CliError(
+          "ATM_GIT_COMMIT_FRAMEWORK_CLAIM_REQUIRED",
+          "The temporary framework claim does not declare every file this commit would carry; re-claim with the uncovered files included.",
+          {
+            exitCode: 1,
+            details: {
+              actorId,
+              undeclaredFiles,
+              requiredCommand: `node atm.mjs framework-mode claim --actor ${quoteCliValue(actorId)} --files ${quoteCliValue(uniqueSorted([...capability!.declaredFiles, ...undeclaredFiles]).join(","))} --reason "declare every committed file" --json`,
             },
           },
         );
@@ -164,28 +183,25 @@ if (usesFrameworkClaimCommit) {
         },
       );
     }
+    frameworkClaimCommitFiles = selectFrameworkClaimCommitFiles(readStagedFiles(options.cwd));
+  }
+  return { kind: "staged", autoStagedFrameworkPaths, frameworkClaimCommitFiles };
+
+  /** One selection rule for the preview and the real commit. */
+  function selectFrameworkClaimCommitFiles(candidates: readonly string[]): readonly string[] {
     const claimedFiles = new Set(
       frameworkClaimFiles ?? readActiveFrameworkClaimFiles(options.cwd, actorId),
     );
-    if (claimedFiles.size > 0) {
-      const releaseGeneratedArtifacts = readReleaseGeneratedArtifactPaths(
-        options.cwd,
-      );
-      const ownerScope = { cwd: options.cwd, currentTaskId: frameworkTempTaskId(actorId) };
-      frameworkClaimCommitFiles = uniqueSorted(
-        readStagedFiles(options.cwd).filter(
-          (filePath: LegacyValue) =>
-            (!isCommitAttributionSideEffectPath(filePath) || attribution.registryAllowed) &&
-            ((!options.deferForeignStaged && isIgnorableFrameworkCommitStagingSideEffect(filePath)) ||
-            isFrameworkGeneratedArtifactAllowed(
-              filePath,
-              claimedFiles,
-              releaseGeneratedArtifacts,
-              ownerScope,
-            )),
-        ),
-      );
-    }
+    if (claimedFiles.size === 0) return [];
+    const releaseGeneratedArtifacts = readReleaseGeneratedArtifactPaths(options.cwd);
+    const ownerScope = { cwd: options.cwd, currentTaskId: frameworkTempTaskId(actorId) };
+    return uniqueSorted(
+      candidates.filter(
+        (filePath: string) =>
+          (!isCommitAttributionSideEffectPath(filePath) || attribution.registryAllowed) &&
+          ((!options.deferForeignStaged && isIgnorableFrameworkCommitStagingSideEffect(filePath)) ||
+            isFrameworkGeneratedArtifactAllowed(filePath, claimedFiles, releaseGeneratedArtifacts, ownerScope)),
+      ),
+    );
   }
-  return { kind: "staged", autoStagedFrameworkPaths, frameworkClaimCommitFiles };
 }

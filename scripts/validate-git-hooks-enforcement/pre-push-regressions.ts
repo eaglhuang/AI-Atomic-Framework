@@ -106,6 +106,8 @@ const registryDrift = parsePayload(runCli(governedWrapperRepo, [
   'Hook Validator',
   '--git-email',
   'hook-validator@example.com',
+  '--contact',
+  'drift@example.com',
   '--json'
 ]));
 assert(registryDrift.ok === true, 're-registering the same actor must still succeed while creating tracked registry drift');
@@ -203,14 +205,14 @@ const wrapperCommitSha = String(wrapperCommit.evidence?.commitSha ?? '');
 assert(Boolean(wrapperCommitSha), 'governed git wrapper critical commit must return commitSha');
 const wrapperTouchedPaths = String(runGit(governedWrapperRepo, ['show', '--pretty=', '--name-only', wrapperCommitSha]).stdout || '').trim().split(/\r?\n/).filter(Boolean);
 assert(wrapperTouchedPaths.includes('packages/core/src/index.ts'), 'governed git wrapper critical commit must include the critical file');
-assert(wrapperTouchedPaths.includes('.atm/history/evidence/git-head.json'), 'governed git wrapper critical commit must include git-head evidence in the same commit');
+assert(!wrapperTouchedPaths.includes('.atm/history/evidence/git-head.json'), 'git-head observations are runtime-only and must stay out of the governed commit');
 const wrapperCommitRelease = parsePayload(runCli(governedWrapperRepo, ['framework-mode', 'release', '--actor', 'hook-validator', '--json']));
 assert(wrapperCommitRelease.ok === true, 'critical governed wrapper commit must release fixture-local framework authority');
 const governedPrePush = parsePayload(runCli(governedWrapperRepo, ['hook', 'pre-push', '--base', 'HEAD~1', '--head', 'HEAD', '--json'], { allowFailure: true }));
-assert(governedPrePush.ok === true, 'same-commit governed git-head evidence must satisfy pre-push without a backfill-only follow-up commit');
+assert(governedPrePush.ok === true, 'a governed critical commit must satisfy pre-push without a backfill-only follow-up commit');
 assert(parsePayload(runCli(governedWrapperRepo, ['git-hooks', 'install', '--framework-required', '--json'])).ok === true, 'governed wrapper fixture must install framework-required git hooks before doctor verification');
 const governedDoctorAfterCommit = parsePayload(runCli(governedWrapperRepo, ['doctor', '--json']));
-assert(governedDoctorAfterCommit.ok === true, 'doctor must stay green after same-commit governed git-head evidence');
+assert(governedDoctorAfterCommit.ok === true, 'doctor must stay green after a governed critical commit');
 
 const legacyBaselineRepo = path.join(tempRoot, 'legacy-baseline-cut');
 mkdirSync(legacyBaselineRepo, { recursive: true });

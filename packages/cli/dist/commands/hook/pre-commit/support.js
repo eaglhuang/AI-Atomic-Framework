@@ -1,4 +1,5 @@
 export { inspectSameFileClaimOwnership } from './scope-ownership.js';
+import { resolveFallbackGitIdentity } from '../../git-governance/implementation/git-config-port.js';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
@@ -539,7 +540,8 @@ export function inspectCommitAttribution(cwd, stagedFiles) {
         findings.push(...collectIdentityProvenanceFindings(actorId, expectedIdentity));
         const authorName = normalizeOptionalText(process.env.GIT_AUTHOR_NAME) ?? runGitScalar(cwd, ['config', '--local', '--get', 'user.name']);
         const authorEmail = normalizeOptionalText(process.env.GIT_AUTHOR_EMAIL) ?? runGitScalar(cwd, ['config', '--local', '--get', 'user.email']);
-        if (!expectedIdentity.gitName || !expectedIdentity.gitEmail) {
+        if (expectedIdentity.source === 'git-fallback') { }
+        else if (!expectedIdentity.gitName || !expectedIdentity.gitEmail) {
             findings.push({ code: 'ATM_COMMIT_IDENTITY_PROFILE_MISSING', source: 'commit-attribution', detail: `Actor ${actorId} has no resolved git identity profile in actor registry or .atm/runtime/identity/default.json.`, requiredCommand: buildIdentitySetRequiredCommand(cwd, actorId), classification: 'current-task' });
         }
         else {
@@ -580,7 +582,8 @@ export function inspectCommitAttribution(cwd, stagedFiles) {
     findings.push(...collectIdentityProvenanceFindings(actorId, expectedIdentity));
     const authorName = normalizeOptionalText(process.env.GIT_AUTHOR_NAME) ?? runGitScalar(cwd, ['config', '--local', '--get', 'user.name']);
     const authorEmail = normalizeOptionalText(process.env.GIT_AUTHOR_EMAIL) ?? runGitScalar(cwd, ['config', '--local', '--get', 'user.email']);
-    if (!expectedIdentity.gitName || !expectedIdentity.gitEmail) {
+    if (expectedIdentity.source === 'git-fallback') { }
+    else if (!expectedIdentity.gitName || !expectedIdentity.gitEmail) {
         findings.push({ code: 'ATM_COMMIT_IDENTITY_PROFILE_MISSING', source: 'commit-attribution', detail: `Actor ${actorId} has no resolved git identity profile in actor registry or .atm/runtime/identity/default.json.`, requiredCommand: buildIdentitySetRequiredCommand(cwd, actorId), classification: 'current-task' });
     }
     else {
@@ -934,6 +937,11 @@ export function resolveExpectedGitIdentityForActor(cwd, actorId) {
     const defaultIdentity = readRuntimeIdentityDefault(cwd);
     const defaultMatches = defaultIdentity?.actorId === actorId;
     const source = actorRecord?.gitName || actorRecord?.gitEmail ? 'actor-registry' : actorIdentity?.gitName || actorIdentity?.gitEmail ? 'actor-runtime' : defaultMatches && (defaultIdentity?.gitName || defaultIdentity?.gitEmail) ? 'matching-default' : 'missing';
+    if (source === 'missing') {
+        const fallback = resolveFallbackGitIdentity(cwd, actorId, true);
+        if (fallback.gitName && fallback.gitEmail)
+            return { gitName: fallback.gitName, gitEmail: fallback.gitEmail, editor: null, provider: null, source: 'git-fallback' };
+    }
     return { gitName: actorRecord?.gitName ?? actorIdentity?.gitName ?? (defaultMatches ? defaultIdentity?.gitName ?? null : null), gitEmail: actorRecord?.gitEmail ?? actorIdentity?.gitEmail ?? (defaultMatches ? defaultIdentity?.gitEmail ?? null : null), editor: actorRecord?.editor ?? actorIdentity?.editor ?? (defaultMatches ? defaultIdentity?.editor ?? null : null), provider: actorRecord?.provider ?? actorIdentity?.provider ?? (defaultMatches ? defaultIdentity?.provider ?? null : null), source };
 }
 export function collectIdentityProvenanceFindings(actorId, expectedIdentity) {
