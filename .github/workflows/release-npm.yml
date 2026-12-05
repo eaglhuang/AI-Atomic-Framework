@@ -209,6 +209,7 @@ jobs:
             });
 
       - name: Publish public workspace closure
+        id: publish
         # Immutable candidate publication, public verification, then promotion
         shell: bash
         run: |
@@ -238,7 +239,9 @@ jobs:
           ATM_RELEASE_TAG="$release_version" npm run validate:full -- --run-id "release-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" --validator-timeout-ms 300000
 
       - name: Attach release artefacts to GitHub Release
-        if: ${{ github.event_name != 'workflow_dispatch' }}
+        # Published packages keep their release assets even when post-publish
+        # validation fails; the job itself still reports that failure.
+        if: ${{ !cancelled() && github.event_name != 'workflow_dispatch' && steps.publish.outcome == 'success' }}
         uses: softprops/action-gh-release@v2
         with:
           files: |
