@@ -395,7 +395,7 @@ export function isIgnorableFrameworkCommitStagingSideEffect(filePath: LegacyValu
   return isIgnorableTaskScopedDirtySideEffect(filePath);
 }
 
-export function autoStageFrameworkClaimFiles(cwd: LegacyValue, actorId: LegacyValue, apply: LegacyValue = true, claimedFilesOverride: readonly string[] | null = null) {
+export function autoStageFrameworkClaimFiles(cwd: LegacyValue, actorId: LegacyValue, apply: LegacyValue = true, claimedFilesOverride: readonly string[] | null = null, declaredFiles: readonly string[] | null = null) {
   const claimedFiles = new Set(claimedFilesOverride ?? readActiveFrameworkClaimFiles(cwd, actorId));
   if (claimedFiles.size === 0) {
     return [];
@@ -404,7 +404,8 @@ export function autoStageFrameworkClaimFiles(cwd: LegacyValue, actorId: LegacyVa
   const releaseGeneratedArtifacts = readReleaseGeneratedArtifactPaths(cwd);
   const ownerScope = { cwd, currentTaskId: frameworkTempTaskId(actorId) };
   const candidates = uniqueSorted(
-    listTaskScopedWorktreeDirtyFiles(cwd, [...claimedFiles], releaseGeneratedArtifacts).filter(
+    // Receipt inventory widens the claimed scope but never declares an ignored file.
+    listTaskScopedWorktreeDirtyFiles(cwd, declaredFiles ?? [...claimedFiles], releaseGeneratedArtifacts).filter(
       (filePath: LegacyValue) => {
         const normalized = normalizeRelativePath(filePath);
         const exactClaim = [...claimedFiles].some(
