@@ -139,6 +139,31 @@ export function assertFinalCandidateIndex(cwd: string, env: NodeJS.ProcessEnv, p
   // Only newly added ignored paths need an exact declaration; a modified
   // path is already tracked at baseRef, so Git does not ignore it.
   const added = new Set(nulPaths(candidateGit(cwd, ['diff', '--cached', '--name-only', '--no-renames', '--diff-filter=A', '-z', baseRef], env)));
-  const bad = present.filter((file) => (((ignored.has(file) && added.has(file)) || symlinks.has(file)) && !isDeclaredCandidate(file, policy, cwd)) || !safeCandidatePath(cwd, file, gitlinks));
+  assertAdmissibleCandidates(cwd, { present, ignored, added, symlinks, gitlinks }, policy);
+}
+
+/** The final-index admission rule, answered for a preview that must not write the index. */
+export function assertPreviewCandidateAdmission(cwd: string, files: readonly string[], unstaged: readonly string[], policy: CandidateFilePolicy): void {
+  const indexed = nulPaths(candidateGit(cwd, ['ls-files', '-s', '-z']));
+  const pathsWithMode = (mode: string) => indexed.filter((record) => record.startsWith(`${mode} `)).map((record) => record.slice(record.indexOf('\t') + 1));
+  const inIndex = new Set(indexed.map((record) => record.slice(record.indexOf('\t') + 1)));
+  const inHead = new Set(hasCandidateHead(cwd) ? nulPaths(candidateGit(cwd, ['ls-tree', '-r', '--name-only', '-z', 'HEAD'])) : []);
+  // Auto-stage would read these from the worktree; everything else is already in the index.
+  const pending = new Set(unstaged);
+  const present = files.filter((file) => pending.has(file) ? Boolean(stat(path.join(cwd, file))) : inIndex.has(file));
+  assertAdmissibleCandidates(cwd, {
+    present,
+    ignored: ignoredCandidatePaths(cwd, present),
+    added: new Set(present.filter((file) => !inHead.has(file))),
+    symlinks: new Set([...pathsWithMode('120000'), ...unstaged.filter((file) => stat(path.join(cwd, file))?.isSymbolicLink())]),
+    gitlinks: new Set([...candidateGitlinks(cwd), ...pathsWithMode('160000')]),
+  }, policy);
+}
+
+function assertAdmissibleCandidates(cwd: string, facts: {
+  readonly present: readonly string[]; readonly ignored: ReadonlySet<string>; readonly added: ReadonlySet<string>;
+  readonly symlinks: ReadonlySet<string>; readonly gitlinks: ReadonlySet<string>;
+}, policy: CandidateFilePolicy): void {
+  const bad = facts.present.filter((file) => (((facts.ignored.has(file) && facts.added.has(file)) || facts.symlinks.has(file)) && !isDeclaredCandidate(file, policy, cwd)) || !safeCandidatePath(cwd, file, facts.gitlinks));
   if (bad.length) throw new CliError('ATM_COMMIT_UNDECLARED_IGNORED_PATH', 'Final candidate index contains undeclared ignored or unsafe paths.', { exitCode: 1, details: { paths: bad } });
 }
