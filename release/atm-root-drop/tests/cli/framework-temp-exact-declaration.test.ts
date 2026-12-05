@@ -218,3 +218,56 @@ test('preview refuses a release mirror the claim does not declare, like the seal
     assert.equal(git(root, 'ls-files', '--stage'), index);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+function putRunnerReceipt(root: string, paths: readonly string[]) {
+  const { taskId } = canonical(root);
+  put(root, `.atm/history/evidence/${taskId}.runner-sync-receipt.json`, JSON.stringify({
+    schemaId: 'atm.runnerSyncReceipt.v1', taskId, actorId: actor,
+    outputInventory: { entries: paths.map((file) => ({ path: file, disposition: 'owned-current' })) },
+  }));
+}
+
+test('auto-stage leaves ignored build outputs known only from the receipt inventory unselected', () => {
+  const source = 'packages/core/src/index.ts';
+  const output = 'dist/generated.d.ts';
+  const root = fixture(source);
+  try {
+    put(root, source, 'export const changed = true;\n');
+    put(root, output, 'export declare const generated: true;\n');
+    putRunnerReceipt(root, [output]);
+    assert.ok(canonical(root).allowedFiles.includes(output), 'receipt inventory widens the claimed scope');
+    const preview = cli(root, 'git', 'commit', '--actor', actor, '--message', 'fixture narrow claim', '--auto-stage', '--dry-run');
+    assert.equal(preview.ok, true, JSON.stringify(preview));
+    assert.ok(preview.evidence.autoStageCandidates.includes(source), JSON.stringify(preview));
+    assert.ok(!preview.evidence.autoStageCandidates.includes(output), JSON.stringify(preview));
+    assert.ok(!preview.evidence.autoStageCandidates.includes(target), JSON.stringify(preview));
+    const result = cli(root, 'git', 'commit', '--actor', actor, '--message', 'fixture narrow claim', '--auto-stage');
+    assert.equal(result.ok, true, JSON.stringify(result));
+    const committed = git(root, 'show', '--name-only', '--format=', 'HEAD').split('\n');
+    assert.ok(committed.includes(source), committed.join(','));
+    assert.ok(!committed.includes(output), committed.join(','));
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('preview refuses a staged ignored output the claim does not declare, like the sealed commit does', () => {
+  const source = 'packages/core/src/index.ts';
+  const output = 'dist/generated.d.ts';
+  const root = fixture(source);
+  try {
+    put(root, source, 'export const changed = true;\n');
+    put(root, output, 'export declare const generated: true;\n');
+    putRunnerReceipt(root, [output]);
+    git(root, 'add', '-f', '--', source, output);
+    const before = git(root, 'rev-parse', 'HEAD');
+    const index = git(root, 'ls-files', '--stage');
+    const preview = cli(root, 'git', 'commit', '--actor', actor, '--message', 'must refuse staged output', '--auto-stage', '--dry-run');
+    assert.equal(preview.ok, false, JSON.stringify(preview));
+    assert.equal(preview.messages[0].code, 'ATM_COMMIT_UNDECLARED_IGNORED_PATH', JSON.stringify(preview));
+    assert.deepEqual(preview.messages[0].data.paths, [output]);
+    const result = cli(root, 'git', 'commit', '--actor', actor, '--message', 'must refuse staged output', '--auto-stage');
+    assert.equal(result.ok, false, JSON.stringify(result));
+    assert.equal(result.messages[0].data.nestedFailure.errorCode, 'ATM_COMMIT_UNDECLARED_IGNORED_PATH');
+    assert.equal(git(root, 'rev-parse', 'HEAD'), before);
+    assert.equal(git(root, 'ls-files', '--stage'), index);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
