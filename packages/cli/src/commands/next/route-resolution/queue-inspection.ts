@@ -74,7 +74,7 @@ import {
 import { createNextProfiler, normalizeOptionalString, type NextClaimIntent } from './intent.ts';
 import { findActiveTaskQueueForIntent } from './runtime.ts';
 import { dedupeTasks, isActiveClaimedTask, isHandoffPrompt, isTaskIdMentioned, resolvePromptScopedTaskRoute } from './matching.ts';
-import { finalizeImportedTaskSummary, extractDeclaredTaskPathsFromDocument, extractLinkedSourceTaskArtifactPaths, extractTaskArtifactPathsFromMarkdown, type ImportedTaskSummaryWithOutOfScope } from './artifact-scope.ts';
+import { createArtifactFileIndex, finalizeImportedTaskSummary,extractDeclaredTaskPathsFromDocument, extractLinkedSourceTaskArtifactPaths, extractTaskArtifactPathsFromMarkdown, type ImportedTaskSummaryWithOutOfScope } from './artifact-scope.ts';
 import { findNearbyPlanPaths, listPromptScopedExternalTaskCardFiles, listTaskCardFiles } from './task-card-discovery.ts';
 
 export function inspectImportedTaskQueue(
@@ -95,6 +95,7 @@ export function inspectImportedTaskQueue(
         configuredRoots: readConfiguredPlanningRoots(cwd)
       });
   profile.mark('resolve-planning-roots');
+  const artifactIndex = createArtifactFileIndex(cwd);
   const taskStorePath = path.join(cwd, '.atm', 'history', 'tasks');
   const jsonTasks = existsSync(taskStorePath) ? readdirSync(taskStorePath)
     .filter((entry) => entry.endsWith('.json'))
@@ -201,7 +202,7 @@ export function inspectImportedTaskQueue(
               ])
               : uniqueSorted([
                 ...extractDeclaredTaskPathsFromDocument(parsed),
-                ...extractLinkedSourceTaskArtifactPaths(cwd, sourcePlanPath)
+                ...extractLinkedSourceTaskArtifactPaths(cwd, sourcePlanPath, artifactIndex)
               ].map((p) => {
                 const norm = p.replace(/\\/g, '/').replace(/^\.\//, '').trim();
                 return path.isAbsolute(norm) ? path.relative(cwd, norm).replace(/\\/g, '/') : norm;
@@ -285,7 +286,7 @@ export function inspectImportedTaskQueue(
           const rawScope = explicit.length > 0
             ? explicit
             : uniqueSorted([
-              ...extractTaskArtifactPathsFromMarkdown(cwd, rawText)
+              ...extractTaskArtifactPathsFromMarkdown(cwd, rawText, artifactIndex)
             ].map((p) => {
               const norm = p.replace(/\\/g, '/').replace(/^\.\//, '').trim();
               return path.isAbsolute(norm) ? path.relative(cwd, norm).replace(/\\/g, '/') : norm;
