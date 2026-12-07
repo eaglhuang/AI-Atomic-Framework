@@ -13,7 +13,7 @@ import { uniqueSorted } from '../view-projections.js';
 import { createNextProfiler, normalizeOptionalString } from './intent.js';
 import { findActiveTaskQueueForIntent } from './runtime.js';
 import { dedupeTasks, isActiveClaimedTask, isHandoffPrompt, isTaskIdMentioned, resolvePromptScopedTaskRoute } from './matching.js';
-import { finalizeImportedTaskSummary, extractDeclaredTaskPathsFromDocument, extractLinkedSourceTaskArtifactPaths, extractTaskArtifactPathsFromMarkdown } from './artifact-scope.js';
+import { createArtifactFileIndex, finalizeImportedTaskSummary, extractDeclaredTaskPathsFromDocument, extractLinkedSourceTaskArtifactPaths, extractTaskArtifactPathsFromMarkdown } from './artifact-scope.js';
 import { findNearbyPlanPaths, listPromptScopedExternalTaskCardFiles, listTaskCardFiles } from './task-card-discovery.js';
 export function inspectImportedTaskQueue(cwd, taskIntent, claimIntent = 'write', explicitPlanningRoot = null) {
     const profile = createNextProfiler('ATM_NEXT_QUEUE_PROFILE');
@@ -28,6 +28,7 @@ export function inspectImportedTaskQueue(cwd, taskIntent, claimIntent = 'write',
             configuredRoots: readConfiguredPlanningRoots(cwd)
         });
     profile.mark('resolve-planning-roots');
+    const artifactIndex = createArtifactFileIndex(cwd);
     const taskStorePath = path.join(cwd, '.atm', 'history', 'tasks');
     const jsonTasks = existsSync(taskStorePath) ? readdirSync(taskStorePath)
         .filter((entry) => entry.endsWith('.json'))
@@ -135,7 +136,7 @@ export function inspectImportedTaskQueue(cwd, taskIntent, claimIntent = 'write',
                             ])
                             : uniqueSorted([
                                 ...extractDeclaredTaskPathsFromDocument(parsed),
-                                ...extractLinkedSourceTaskArtifactPaths(cwd, sourcePlanPath)
+                                ...extractLinkedSourceTaskArtifactPaths(cwd, sourcePlanPath, artifactIndex)
                             ].map((p) => {
                                 const norm = p.replace(/\\/g, '/').replace(/^\.\//, '').trim();
                                 return path.isAbsolute(norm) ? path.relative(cwd, norm).replace(/\\/g, '/') : norm;
@@ -222,7 +223,7 @@ export function inspectImportedTaskQueue(cwd, taskIntent, claimIntent = 'write',
                 const rawScope = explicit.length > 0
                     ? explicit
                     : uniqueSorted([
-                        ...extractTaskArtifactPathsFromMarkdown(cwd, rawText)
+                        ...extractTaskArtifactPathsFromMarkdown(cwd, rawText, artifactIndex)
                     ].map((p) => {
                         const norm = p.replace(/\\/g, '/').replace(/^\.\//, '').trim();
                         return path.isAbsolute(norm) ? path.relative(cwd, norm).replace(/\\/g, '/') : norm;
