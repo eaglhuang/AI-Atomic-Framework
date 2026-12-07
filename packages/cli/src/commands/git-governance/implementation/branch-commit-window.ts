@@ -1,4 +1,5 @@
 
+import { isPidAlive } from "../../../../../core/src/broker/lease-liveness.ts";
 import {
   appendFileSync,
   existsSync,
@@ -112,26 +113,7 @@ export function inspectCurrentBranchCommitQueueStatus(cwd: LegacyValue) {
 }
 
 export function isBranchCommitQueueOwnerAlive(ownerPid: LegacyValue) {
-  if (
-    typeof ownerPid !== "number" ||
-    !Number.isInteger(ownerPid) ||
-    ownerPid <= 0
-  ) {
-    return null;
-  }
-  try {
-    process.kill(ownerPid, 0);
-    return true;
-  } catch (error) {
-    const code =
-      error && typeof error === "object" && "code" in error
-        ? String(error.code ?? "")
-        : "";
-    if (code === "ESRCH") {
-      return false;
-    }
-    return true;
-  }
+  return isPidAlive(ownerPid);
 }
 
 export function readBranchCommitQueueLockRecord(lockPath: LegacyValue) {
