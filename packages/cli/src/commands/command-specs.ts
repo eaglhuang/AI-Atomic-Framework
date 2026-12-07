@@ -17,6 +17,7 @@ import setupSpec from './command-specs/setup.spec.ts';
 import budgetSpec from './command-specs/budget.spec.ts';
 import cacheSpec from './command-specs/cache.spec.ts';
 import cleanupSpec from './command-specs/cleanup.spec.ts';
+import resourceLockSpec from './command-specs/resource-lock.spec.ts';
 import candidatesSpec from './command-specs/candidates.spec.ts';
 import createSpec from './command-specs/create.spec.ts';
 import atmChartSpec from './command-specs/atm-chart.spec.ts';
@@ -97,6 +98,7 @@ export const commandSpecs = Object.freeze({
   budget: budgetSpec,
   cache: cacheSpec,
   cleanup: cleanupSpec,
+  'resource-lock': resourceLockSpec,
   candidates: candidatesSpec,
   create: createSpec,
   'create-map': createMapSpec,
