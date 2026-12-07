@@ -259,5 +259,24 @@ function shouldSkipRecursiveDiscoveryDirectory(directoryPath: string) {
   ]);
   const basename = segments[segments.length - 1] ?? '';
   if (ignoredSegmentNames.has(basename)) return true;
+  if (isNestedWorktreeCopy(directoryPath)) return true;
   return segments.some((segment, index) => segment === 'local' && (segments[index + 1] === 'tmp' || segments[index + 1] === 'temp'));
+}
+
+/**
+ * A linked git worktree is another checkout of a repository, so every card in it
+ * duplicates one found elsewhere. Only directories met during a walk are tested:
+ * a root handed to listFilesRecursive is always scanned. Submodules and nested
+ * clones are separate repositories and stay discoverable.
+ */
+function isNestedWorktreeCopy(directoryPath: string) {
+  // Claude Code's worktree home, including leftovers that lost their .git file.
+  if (path.basename(directoryPath) === 'worktrees' && path.basename(path.dirname(directoryPath)) === '.claude') return true;
+  try {
+    const pointer = readFileSync(path.join(directoryPath, '.git'), 'utf8').trim();
+    return /^gitdir:.*[\\/]worktrees[\\/][^\\/]+[\\/]?$/.test(pointer);
+  } catch {
+    // No .git entry, or a .git directory (a full clone).
+    return false;
+  }
 }

@@ -53,14 +53,14 @@ export function extractDeclaredTaskPathsFromDocument(taskDocument) {
     }
     return [...files].sort((left, right) => left.localeCompare(right));
 }
-export function extractLinkedSourceTaskArtifactPaths(cwd, sourcePlanPath) {
+export function extractLinkedSourceTaskArtifactPaths(cwd, sourcePlanPath, artifactIndex = createArtifactFileIndex(cwd)) {
     if (!sourcePlanPath)
         return [];
     const absolutePlanPath = path.isAbsolute(sourcePlanPath) ? sourcePlanPath : path.resolve(cwd, sourcePlanPath);
     if (!existsSync(absolutePlanPath))
         return [];
     try {
-        return extractTaskArtifactPathsFromMarkdown(cwd, readFileSync(absolutePlanPath, 'utf8'));
+        return extractTaskArtifactPathsFromMarkdown(cwd, readFileSync(absolutePlanPath, 'utf8'), artifactIndex);
     }
     catch {
         return [];
@@ -83,10 +83,10 @@ function collectDeclaredTaskPathValues(value, files) {
         }
     }
 }
-export function extractTaskArtifactPathsFromMarkdown(cwd, text) {
+export function extractTaskArtifactPathsFromMarkdown(cwd, text, artifactIndex = createArtifactFileIndex(cwd)) {
     return uniqueSorted([
         ...extractPathLikeStringsFromText(text),
-        ...resolveBareArtifactPathCandidates(cwd, extractBareArtifactFileNames(text)),
+        ...resolveBareArtifactPathCandidates(artifactIndex, extractBareArtifactFileNames(text)),
         ...extractCommandSurfacePathsFromMarkdown(text)
     ]);
 }
@@ -114,18 +114,31 @@ function extractBareArtifactFileNames(text) {
     }
     return [...candidates].sort((left, right) => left.localeCompare(right));
 }
-function resolveBareArtifactPathCandidates(cwd, fileNames) {
+/**
+ * Walking the artifact roots is expensive in large repositories, so callers that
+ * extract from many task cards share one index. It is built on first use and
+ * lives only as long as the caller holds it; there is no module-level cache.
+ */
+export function createArtifactFileIndex(cwd) {
+    let index = null;
+    return () => {
+        if (index)
+            return index;
+        index = new Map();
+        for (const artifactPath of listKnownArtifactFiles(cwd)) {
+            const key = path.basename(artifactPath).toLowerCase();
+            const existing = index.get(key) ?? [];
+            existing.push(artifactPath);
+            index.set(key, existing);
+        }
+        return index;
+    };
+}
+function resolveBareArtifactPathCandidates(artifactIndex, fileNames) {
     if (fileNames.length === 0)
         return [];
     const output = new Set();
-    const knownArtifactFiles = listKnownArtifactFiles(cwd);
-    const artifactFilesByBasename = new Map();
-    for (const artifactPath of knownArtifactFiles) {
-        const key = path.basename(artifactPath).toLowerCase();
-        const existing = artifactFilesByBasename.get(key) ?? [];
-        existing.push(artifactPath);
-        artifactFilesByBasename.set(key, existing);
-    }
+    const artifactFilesByBasename = artifactIndex();
     for (const fileName of fileNames) {
         for (const candidateName of artifactFileNameVariants(fileName)) {
             for (const existingPath of artifactFilesByBasename.get(candidateName.toLowerCase()) ?? []) {
