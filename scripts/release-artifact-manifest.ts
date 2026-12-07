@@ -83,9 +83,9 @@ export function verifyArtifact(manifest: ReleaseManifest, artifact: ReleaseArtif
   }
   const runtimeEntry = artifact.name === 'create-atm' ? 'index.js' : 'runtime.mjs';
   if (!expected.has(runtimeEntry)) throw new Error('Missing executable build member');
-  const archiveTypes = execFileSync('tar', ['-tvzf', tarball], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }).trim().split('\n');
+  const archiveTypes = execFileSync('tar', ['-tvzf', tarball], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }).trim().split(/\r?\n/);
   if (archiveTypes.some(line => !line.startsWith('-') && !line.startsWith('d'))) throw new Error('Archive links and special members are forbidden');
-  const archive = execFileSync('tar', ['-tzf', tarball], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }).trim().split('\n');
+  const archive = execFileSync('tar', ['-tzf', tarball], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }).trim().split(/\r?\n/);
   const seen = new Set<string>();
   for (const entry of archive) {
     if (!entry.startsWith('package/') || entry.includes('\\') || entry.split('/').includes('..') || seen.has(entry)) throw new Error('Unsafe or duplicate archive member');
