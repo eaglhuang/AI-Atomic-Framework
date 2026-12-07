@@ -29,7 +29,7 @@ function selectionFixture(declared: string, sourceTree = false) {
   const recorded = path.join(cwd, 'npm-args.json');
   writeFileSync(npmCli, `require('node:fs').writeFileSync(${JSON.stringify(recorded)}, JSON.stringify(process.argv.slice(2))); process.exit(9);`);
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
-  Object.assign(env, { npm_execpath: npmCli, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: os.devNull,
+  Object.assign(env, { npm_execpath: npmCli, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : os.devNull,
     GIT_AUTHOR_NAME: 'Fixture', GIT_AUTHOR_EMAIL: 'fixture@example.invalid',
     GIT_COMMITTER_NAME: 'Fixture', GIT_COMMITTER_EMAIL: 'fixture@example.invalid' });
   return { cwd, recorded, invoke(args: string[]) {
