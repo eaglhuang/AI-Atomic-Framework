@@ -18,6 +18,7 @@ import { CliError, makeResult, message, quoteCliValue } from '../../shared.ts';
 import { buildCopyableGitCommitCommand, readStagedFiles } from './git-index-transaction.ts';
 import { autoStageFrameworkClaimFiles, frameworkTempTaskId, inspectFrameworkScopedUnstagedCommit, isFrameworkGeneratedArtifactAllowed, isIgnorableFrameworkCommitStagingSideEffect, readActiveFrameworkClaimFiles, readReleaseGeneratedArtifactPaths } from './task-scope-staging.ts';
 import { resolveCandidateAttribution } from './candidate-attribution.ts';
+import { assertPreviewCandidateAdmission } from './candidate-file-policy.ts';
 import { frameworkTempPublicationCapabilityCovers, resolveFrameworkTempPublicationCapability } from '../../framework-development/framework-temp-publication-capability.ts';
 import { isCommitAttributionSideEffectPath } from './git-process-port.ts';
 
@@ -45,7 +46,7 @@ export function routeFrameworkClaimCommitBranch(input: {
   }
 const autoStagedFrameworkPaths =
     usesFrameworkClaimCommit && options.autoStage
-      ? autoStageFrameworkClaimFiles(options.cwd, actorId, !options.dryRun, frameworkClaimFiles)
+      ? autoStageFrameworkClaimFiles(options.cwd, actorId, !options.dryRun, frameworkClaimFiles, capability?.declaredFiles ?? null)
       : [];
 
 let frameworkClaimCommitFiles: readonly string[] = [];
@@ -89,9 +90,9 @@ if (usesFrameworkClaimCommit) {
         );
       }
       // The preview must refuse what sealing would refuse, before anything is staged.
+      const previewFiles = selectFrameworkClaimCommitFiles(uniqueSorted([...readStagedFiles(options.cwd), ...autoStagedFrameworkPaths]));
       const undeclaredFiles = capability
-        ? selectFrameworkClaimCommitFiles(uniqueSorted([...readStagedFiles(options.cwd), ...autoStagedFrameworkPaths]))
-          .filter((filePath) => !frameworkTempPublicationCapabilityCovers(capability, [filePath]))
+        ? previewFiles.filter((filePath) => !frameworkTempPublicationCapabilityCovers(capability, [filePath]))
         : [];
       if (undeclaredFiles.length > 0) {
         throw new CliError(
@@ -106,6 +107,10 @@ if (usesFrameworkClaimCommit) {
             },
           },
         );
+      }
+      if (capability) {
+        assertPreviewCandidateAdmission(options.cwd, previewFiles, autoStagedFrameworkPaths,
+          { declaredPaths: capability.declaredFiles, scopePaths: capability.allowedFiles });
       }
       return { kind: "preview", result: makeResult({
         ok: true,

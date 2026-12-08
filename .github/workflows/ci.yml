@@ -56,6 +56,11 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      # A backlog row written straight into the Markdown projection has no item
+      # shard and is silently deleted by the next regeneration.
+      - name: Backlog projection matches its item shards
+        run: npm run validate:governance-projections
+
       - name: Lint
         run: npx eslint scripts/validate-ci-product-lane.ts tests/cli/ci-product-lane-contract.test.ts
 

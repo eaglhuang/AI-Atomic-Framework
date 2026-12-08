@@ -18,6 +18,7 @@ import { CliError, makeResult, message, quoteCliValue } from '../../shared.js';
 import { buildCopyableGitCommitCommand, readStagedFiles } from './git-index-transaction.js';
 import { autoStageFrameworkClaimFiles, frameworkTempTaskId, inspectFrameworkScopedUnstagedCommit, isFrameworkGeneratedArtifactAllowed, isIgnorableFrameworkCommitStagingSideEffect, readActiveFrameworkClaimFiles, readReleaseGeneratedArtifactPaths } from './task-scope-staging.js';
 import { resolveCandidateAttribution } from './candidate-attribution.js';
+import { assertPreviewCandidateAdmission } from './candidate-file-policy.js';
 import { frameworkTempPublicationCapabilityCovers, resolveFrameworkTempPublicationCapability } from '../../framework-development/framework-temp-publication-capability.js';
 import { isCommitAttributionSideEffectPath } from './git-process-port.js';
 export function routeFrameworkClaimCommitBranch(input) {
@@ -28,7 +29,7 @@ export function routeFrameworkClaimCommitBranch(input) {
         throw new CliError(attribution.code, attribution.reason, { exitCode: 1, details: { requiredCommand: 'node atm.mjs identity show --actor <actor-id> --json' } });
     }
     const autoStagedFrameworkPaths = usesFrameworkClaimCommit && options.autoStage
-        ? autoStageFrameworkClaimFiles(options.cwd, actorId, !options.dryRun, frameworkClaimFiles)
+        ? autoStageFrameworkClaimFiles(options.cwd, actorId, !options.dryRun, frameworkClaimFiles, capability?.declaredFiles ?? null)
         : [];
     let frameworkClaimCommitFiles = [];
     if (usesFrameworkClaimCommit) {
@@ -55,9 +56,9 @@ export function routeFrameworkClaimCommitBranch(input) {
                 });
             }
             // The preview must refuse what sealing would refuse, before anything is staged.
+            const previewFiles = selectFrameworkClaimCommitFiles(uniqueSorted([...readStagedFiles(options.cwd), ...autoStagedFrameworkPaths]));
             const undeclaredFiles = capability
-                ? selectFrameworkClaimCommitFiles(uniqueSorted([...readStagedFiles(options.cwd), ...autoStagedFrameworkPaths]))
-                    .filter((filePath) => !frameworkTempPublicationCapabilityCovers(capability, [filePath]))
+                ? previewFiles.filter((filePath) => !frameworkTempPublicationCapabilityCovers(capability, [filePath]))
                 : [];
             if (undeclaredFiles.length > 0) {
                 throw new CliError("ATM_GIT_COMMIT_FRAMEWORK_CLAIM_REQUIRED", "The temporary framework claim does not declare every file this commit would carry; re-claim with the uncovered files included.", {
@@ -68,6 +69,9 @@ export function routeFrameworkClaimCommitBranch(input) {
                         requiredCommand: `node atm.mjs framework-mode claim --actor ${quoteCliValue(actorId)} --files ${quoteCliValue(uniqueSorted([...capability.declaredFiles, ...undeclaredFiles]).join(","))} --reason "declare every committed file" --json`,
                     },
                 });
+            }
+            if (capability) {
+                assertPreviewCandidateAdmission(options.cwd, previewFiles, autoStagedFrameworkPaths, { declaredPaths: capability.declaredFiles, scopePaths: capability.allowedFiles });
             }
             return { kind: "preview", result: makeResult({
                     ok: true,
