@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { isExternalPlanningStoredPath, normalizeStoredPlanningPathForIdentity, resolveStoredPlanningPath } from '../planning-repo-root.js';
+import { createStoredPlanningPathResolver } from '../planning-repo-root.js';
 import { isPathAllowedByScope } from '../work-channels.js';
 import { derivePlanningMirrorGuardPaths, isExternalPlanningPath, isPlanningMirrorPath, isTaskDirectionLock, normalizeRelativePath, sanitizeTaskDirectionAllowedFiles, uniqueSorted } from './support.js';
 export function getCanonicalAllowedFilesForTask(cwd, taskId) {
@@ -81,9 +81,17 @@ export function buildTaskSelfAllowPaths(taskId) {
 }
 export function partitionTaskScope(task, options) {
     const cwd = options?.cwd ?? null;
-    const normalizeScopePath = (value) => !value ? value : cwd ? normalizeStoredPlanningPathForIdentity(cwd, value) : normalizeRelativePath(value);
-    const isPlanningPath = (value) => value ? (cwd ? isExternalPlanningStoredPath(cwd, value) : isExternalPlanningPath(value)) : false;
-    const resolveAbsolute = (value) => !value ? '' : cwd ? resolveStoredPlanningPath(cwd, value).absolutePath : path.resolve(value);
+    const resolveStored = cwd ? options?.resolveStoredPath ?? createStoredPlanningPathResolver(cwd) : null;
+    const normalizeScopePath = (value) => {
+        if (!value)
+            return value;
+        if (!resolveStored)
+            return normalizeRelativePath(value);
+        const resolved = resolveStored(value);
+        return resolved.planningRelativePath || resolved.storedPath;
+    };
+    const isPlanningPath = (value) => value ? (resolveStored ? resolveStored(value).isExternalPlanning : isExternalPlanningPath(value)) : false;
+    const resolveAbsolute = (value) => !value ? '' : resolveStored ? resolveStored(value).absolutePath : path.resolve(value);
     // Planning context may live outside the target repository.  These paths are
     // read-only guard inputs, not target-work write grants, so preserving their
     // resolved absolute form is required to derive a local mirror guard.

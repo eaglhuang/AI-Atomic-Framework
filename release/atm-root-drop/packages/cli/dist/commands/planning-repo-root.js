@@ -218,6 +218,22 @@ export function resolveStoredPlanningPath(cwd, storedPath) {
         isExternalPlanning: legacyExternal || !isPathUnderDirectory(cwd, absolutePath)
     };
 }
+/**
+ * Resolving a stored path probes the filesystem, and queue inspection asks about
+ * the same paths over and over. The memo lives only as long as the caller holds
+ * the resolver (one invocation); there is no module-level cache.
+ */
+export function createStoredPlanningPathResolver(cwd) {
+    const memo = new Map();
+    return (storedPath) => {
+        let resolution = memo.get(storedPath);
+        if (!resolution) {
+            resolution = resolveStoredPlanningPath(cwd, storedPath);
+            memo.set(storedPath, resolution);
+        }
+        return resolution;
+    };
+}
 export function isExternalPlanningStoredPath(cwd, storedPath) {
     return resolveStoredPlanningPath(cwd, storedPath).isExternalPlanning;
 }

@@ -264,6 +264,25 @@ export function resolveStoredPlanningPath(cwd: string, storedPath: string): Stor
   };
 }
 
+export type StoredPlanningPathResolver = (storedPath: string) => StoredPlanningPathResolution;
+
+/**
+ * Resolving a stored path probes the filesystem, and queue inspection asks about
+ * the same paths over and over. The memo lives only as long as the caller holds
+ * the resolver (one invocation); there is no module-level cache.
+ */
+export function createStoredPlanningPathResolver(cwd: string): StoredPlanningPathResolver {
+  const memo = new Map<string, StoredPlanningPathResolution>();
+  return (storedPath) => {
+    let resolution = memo.get(storedPath);
+    if (!resolution) {
+      resolution = resolveStoredPlanningPath(cwd, storedPath);
+      memo.set(storedPath, resolution);
+    }
+    return resolution;
+  };
+}
+
 export function isExternalPlanningStoredPath(cwd: string, storedPath: string): boolean {
   return resolveStoredPlanningPath(cwd, storedPath).isExternalPlanning;
 }
