@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { isExternalPlanningStoredPath, normalizeStoredPlanningPathForIdentity, resolveStoredPlanningPath } from '../planning-repo-root.ts';
+import { createStoredPlanningPathResolver, type StoredPlanningPathResolver } from '../planning-repo-root.ts';
 import { isPathAllowedByScope } from '../work-channels.ts';
 import type { TaskDirectionTask, TaskScopePartition } from '../task-direction.ts';
 import {
@@ -97,11 +97,21 @@ export function buildTaskSelfAllowPaths(taskId: string): readonly string[] {
   return [`.atm/history/tasks/${taskId}.json`, `.atm/history/evidence/${taskId}.*`, `.atm/history/task-events/${taskId}/**`];
 }
 
-export function partitionTaskScope(task: TaskDirectionTask, options?: { readonly cwd?: string }): TaskScopePartition {
+export function partitionTaskScope(task: TaskDirectionTask, options?: {
+  readonly cwd?: string;
+  /** Shared across the cards of one invocation; must be built for the same cwd. */
+  readonly resolveStoredPath?: StoredPlanningPathResolver;
+}): TaskScopePartition {
   const cwd = options?.cwd ?? null;
-  const normalizeScopePath = (value: string) => !value ? value : cwd ? normalizeStoredPlanningPathForIdentity(cwd, value) : normalizeRelativePath(value);
-  const isPlanningPath = (value: string) => value ? (cwd ? isExternalPlanningStoredPath(cwd, value) : isExternalPlanningPath(value)) : false;
-  const resolveAbsolute = (value: string) => !value ? '' : cwd ? resolveStoredPlanningPath(cwd, value).absolutePath : path.resolve(value);
+  const resolveStored = cwd ? options?.resolveStoredPath ?? createStoredPlanningPathResolver(cwd) : null;
+  const normalizeScopePath = (value: string) => {
+    if (!value) return value;
+    if (!resolveStored) return normalizeRelativePath(value);
+    const resolved = resolveStored(value);
+    return resolved.planningRelativePath || resolved.storedPath;
+  };
+  const isPlanningPath = (value: string) => value ? (resolveStored ? resolveStored(value).isExternalPlanning : isExternalPlanningPath(value)) : false;
+  const resolveAbsolute = (value: string) => !value ? '' : resolveStored ? resolveStored(value).absolutePath : path.resolve(value);
   // Planning context may live outside the target repository.  These paths are
   // read-only guard inputs, not target-work write grants, so preserving their
   // resolved absolute form is required to derive a local mirror guard.
