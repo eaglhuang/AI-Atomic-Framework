@@ -352,4 +352,40 @@ await assert.rejects(
   (err: any) => err.code === 'ATM_PLANNING_SOURCE_IDENTITY_DRIFT'
 );
 
+// Task-start status fields are lifecycle bookkeeping, not a planning amendment.
+const startedTaskId = 'TASK-SEAL-0004';
+const startedCardPath = path.join(planningRepo, 'docs/tasks/TASK-SEAL-0004.task.md');
+writeTaskCard(startedCardPath, { taskId: startedTaskId, title: 'Task start fixture', amendmentEpoch: 0 });
+const preStartText = readFileSync(startedCardPath, 'utf8');
+const startedImport = await runTasksImport(['--cwd', targetRepo, '--from', startedCardPath, '--write', '--json']) as any;
+assert.equal(startedImport.ok, true);
+const startedTask = JSON.parse(
+  readFileSync(path.join(targetRepo, '.atm/history/tasks/TASK-SEAL-0004.json'), 'utf8')
+) as Record<string, unknown>;
+const startedText = preStartText.replace(
+  'status: planned',
+  'status: in-progress\nstarted_at: "2026-01-01T00:00:00Z"\nstarted_by_agent: validator'
+);
+
+writeText(startedCardPath, startedText);
+commitAll(planningRepo, 'start work on the card');
+const startedValidation = validatePlanningSourceSeal({ cwd: targetRepo, taskDocument: startedTask });
+assert.equal(startedValidation.ok, true);
+assert.equal(startedValidation.status, 'benign-seal-upgrade');
+assert.deepEqual([...startedValidation.benignUpgradeKinds].sort(), ['commit', 'content']);
+const startedProposal = await runTasksSealPlanSource(['--cwd', targetRepo, '--task', startedTaskId, '--dry-run']) as any;
+assert.equal(startedProposal.evidence.proposal?.decision ?? startedProposal.evidence.decision, 'seal');
+
+for (const [label, text] of [
+  ['body edit', `${startedText}\n- Sneaked-in acceptance.`],
+  ['scope edit', startedText.replace('  - "src/example.ts"', '  - "src/other.ts"')],
+  ['other status', startedText.replace('status: in-progress', 'status: done')],
+  ['extra field', startedText.replace('started_by_agent: validator', 'started_by_agent: validator\nwaiver: true')]
+] as const) {
+  writeText(startedCardPath, text);
+  const rejected = validatePlanningSourceSeal({ cwd: targetRepo, taskDocument: startedTask });
+  assert.equal(rejected.ok, false, `${label} must remain blocking drift`);
+  assert.ok(rejected.driftKinds.includes('content'), label);
+}
+
 console.log('[planning-source-seal:test] ok');

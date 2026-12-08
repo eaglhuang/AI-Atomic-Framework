@@ -7,8 +7,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { CliError, makeResult, message, type CommandResult } from '../shared.ts';
 import { resolvePlanAbsoluteFromStored } from '../planning-repo-root.ts';
-import { buildPlanningSourceSeal, type PlanningSourceSeal } from './import-task.ts';
-import { classifyPlanningSourceSeal, type PlanningSourceSealClassification } from './planning-source-seal-policy.ts';
+import { buildPlanningSourceSeal, classifyPlanningCardAgainstSeal, type PlanningSourceSeal } from './import-task.ts';
+import { type PlanningSourceSealClassification } from './planning-source-seal-policy.ts';
 import { taskPathFor } from './task-file-io-helpers.ts';
 import { writeTaskDocumentWithTransition } from './close-helpers/task-transition-writer.ts';
 
@@ -54,9 +54,9 @@ function buildProposal(options: SealPlanSourceOptions): { readonly taskPath: str
   const planAbsolute = resolvePlanAbsoluteFromStored(options.cwd, planPath);
   if (!existsSync(planAbsolute)) return { taskPath, taskDocument, proposal: { taskId: options.taskId, taskPath, planPath, previousPlanningCommitSha: seal.planningCommitSha, nextPlanningCommitSha: null, classification: null, decision: 'refuse-source-missing', reason: `planning source does not exist: ${planAbsolute}` } };
   const current = buildPlanningSourceSeal({ cwd: options.cwd, planAbsolute, sealedAt: seal.sealedAt });
-  const classification = classifyPlanningSourceSeal({ sealed: seal, current, sourcePlanPath: planPath });
+  const classification = classifyPlanningCardAgainstSeal({ sealed: seal, current, planAbsolute, sourcePlanPath: planPath });
   const decision = classification.status === 'benign-seal-upgrade' ? 'seal' : classification.status === 'match' ? 'skip-no-change' : 'refuse-drift';
-  return { taskPath, taskDocument, proposal: { taskId: options.taskId, taskPath, planPath, previousPlanningCommitSha: seal.planningCommitSha, nextPlanningCommitSha: current.planningCommitSha, classification, decision, reason: classification.status === 'benign-seal-upgrade' ? 'content and planning identity match; only the missing commit identity is being sealed' : classification.diagnostics.messages.join(' ') } };
+  return { taskPath, taskDocument, proposal: { taskId: options.taskId, taskPath, planPath, previousPlanningCommitSha: seal.planningCommitSha, nextPlanningCommitSha: current.planningCommitSha, classification, decision, reason: classification.status === 'benign-seal-upgrade' && !classification.benignUpgradeKinds.includes('content') ? 'content and planning identity match; only the missing commit identity is being sealed' : classification.diagnostics.messages.join(' ') } };
 }
 
 export async function runTasksSealPlanSource(argv: string[]): Promise<CommandResult> {
