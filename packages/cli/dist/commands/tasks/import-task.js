@@ -5,7 +5,7 @@ import path from 'node:path';
 import { CliError } from '../shared.js';
 import { resolvePlanAbsoluteFromStored, toStoredPlanningPath } from '../planning-repo-root.js';
 import { extractFrontMatter } from './task-import-validators.js';
-import { classifyPlanningSourceSeal } from './planning-source-seal-policy.js';
+import { classifyPlanningSourceSeal, listPreStartCardCandidates } from './planning-source-seal-policy.js';
 function sha256(text) {
     return `sha256:${createHash('sha256').update(text, 'utf8').digest('hex')}`;
 }
@@ -52,6 +52,14 @@ export function buildPlanningSourceSeal(input) {
         amendmentEpoch: readAmendmentEpoch(planText),
         sealedAt: input.sealedAt
     };
+}
+/** Classify a stored seal against the card on disk, recognising a task-start-only edit. */
+export function classifyPlanningCardAgainstSeal(input) {
+    const { sealed, current, sourcePlanPath } = input;
+    const taskStartOnlyContentDelta = current.contentDigest !== sealed.contentDigest
+        && listPreStartCardCandidates(readFileSync(input.planAbsolute, 'utf8'))
+            .some((candidate) => sha256(candidate) === sealed.contentDigest);
+    return classifyPlanningSourceSeal({ sealed, current, sourcePlanPath, taskStartOnlyContentDelta });
 }
 export function readPlanningSourceSeal(taskDocument) {
     const source = taskDocument.source;
@@ -138,7 +146,7 @@ export function validatePlanningSourceSeal(input) {
     if (current.contentDigest === sealed.contentDigest && current.amendmentEpoch < sealed.amendmentEpoch) {
         current = { ...current, amendmentEpoch: sealed.amendmentEpoch };
     }
-    const classification = classifyPlanningSourceSeal({ sealed, current, sourcePlanPath });
+    const classification = classifyPlanningCardAgainstSeal({ sealed, current, planAbsolute, sourcePlanPath });
     return {
         ok: classification.ok,
         status: classification.status,

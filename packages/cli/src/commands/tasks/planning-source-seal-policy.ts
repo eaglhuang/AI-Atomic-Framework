@@ -123,6 +123,38 @@ export function isGovernedAmendment(input: {
     && input.current.amendmentEpoch > input.sealed.amendmentEpoch;
 }
 
+/** Fields an agent adds when it starts work on a card, and the pre-start statuses it replaces. */
+export const TASK_START_LIFECYCLE_POLICY = {
+  startedStatus: 'in-progress',
+  preStartStatuses: ['planned', 'open', 'ready'],
+  addedFields: ['started_at', 'started_by_agent']
+} as const;
+
+/**
+ * Rebuild what a started card could have looked like before work began: drop the
+ * start fields and restore a pre-start status, touching front matter only.
+ *
+ * The result is never trusted on its own. A caller accepts it only when a
+ * candidate reproduces the sealed content digest byte for byte, which proves the
+ * start fields are the whole difference.
+ */
+export function listPreStartCardCandidates(planText: string): readonly string[] {
+  const lines = planText.split(/(?<=\n)/);
+  if (lines[0]?.trim() !== '---') return [];
+  const end = lines.findIndex((line, index) => index > 0 && line.trim() === '---');
+  if (end < 0) return [];
+  const { startedStatus, preStartStatuses, addedFields } = TASK_START_LIFECYCLE_POLICY;
+  const startedLine = new RegExp(`^status:[ \\t]*(["']?)${startedStatus}\\1[ \\t]*(?=\\r?\\n?$)`);
+  const addedLine = new RegExp(`^(?:${addedFields.join('|')}):`);
+  const frontMatter = lines.slice(0, end).filter((line) => !addedLine.test(line));
+  if (!frontMatter.some((line) => startedLine.test(line))) return [];
+  const rest = lines.slice(end);
+  return preStartStatuses.flatMap((status) => ['', '"'].map((quote) => [
+    ...frontMatter.map((line) => line.replace(startedLine, `status: ${quote}${status}${quote}`)),
+    ...rest
+  ].join('')));
+}
+
 function driftCode(kind: PlanningSourceDriftKind): string {
   return `ATM_PLANNING_SOURCE_DRIFT_${kind.toUpperCase().replace(/-/g, '_')}`;
 }
@@ -131,6 +163,8 @@ export function classifyPlanningSourceSeal(input: {
   readonly sealed: PlanningSourceSealIdentity;
   readonly current: PlanningSourceSealIdentity;
   readonly sourcePlanPath?: string | null;
+  /** True only when a pre-start candidate reproduced the sealed content digest. */
+  readonly taskStartOnlyContentDelta?: boolean;
 }): PlanningSourceSealClassification {
   const driftKinds = diffPlanningSourceSealIdentity(input);
   if (driftKinds.length === 0) {
@@ -157,6 +191,22 @@ export function classifyPlanningSourceSeal(input: {
         codes: [PLANNING_SOURCE_SEAL_BENIGN_UPGRADE_CODE],
         messages: [
           'Planning-source seal upgraded benignly: the card was imported while untracked and has since been committed with identical content. No amendment epoch is required.'
+        ]
+      }
+    };
+  }
+  if (input.taskStartOnlyContentDelta && driftKinds.includes('content')
+    && driftKinds.every((kind) => kind === 'content' || kind === 'commit')) {
+    return {
+      schemaId: 'atm.planningSourceSealClassification.v1',
+      ok: true,
+      status: 'benign-seal-upgrade',
+      driftKinds: [],
+      benignUpgradeKinds: driftKinds,
+      diagnostics: {
+        codes: [PLANNING_SOURCE_SEAL_BENIGN_UPGRADE_CODE],
+        messages: [
+          'Planning-source seal upgraded benignly: the only content change is the task-start status fields, verified against the sealed digest.'
         ]
       }
     };
