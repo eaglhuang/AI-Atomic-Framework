@@ -128,12 +128,16 @@ export function extractDeclaredTaskPathsFromDocument(taskDocument: Record<string
   return [...files].sort((left, right) => left.localeCompare(right));
 }
 
-export function extractLinkedSourceTaskArtifactPaths(cwd: string, sourcePlanPath: string | null) {
+export function extractLinkedSourceTaskArtifactPaths(
+  cwd: string,
+  sourcePlanPath: string | null,
+  artifactIndex: ArtifactFileIndex = createArtifactFileIndex(cwd)
+) {
   if (!sourcePlanPath) return [];
   const absolutePlanPath = path.isAbsolute(sourcePlanPath) ? sourcePlanPath : path.resolve(cwd, sourcePlanPath);
   if (!existsSync(absolutePlanPath)) return [];
   try {
-    return extractTaskArtifactPathsFromMarkdown(cwd, readFileSync(absolutePlanPath, 'utf8'));
+    return extractTaskArtifactPathsFromMarkdown(cwd, readFileSync(absolutePlanPath, 'utf8'), artifactIndex);
   } catch {
     return [];
   }
@@ -157,10 +161,14 @@ function collectDeclaredTaskPathValues(value: unknown, files: Set<string>) {
   }
 }
 
-export function extractTaskArtifactPathsFromMarkdown(cwd: string, text: string) {
+export function extractTaskArtifactPathsFromMarkdown(
+  cwd: string,
+  text: string,
+  artifactIndex: ArtifactFileIndex = createArtifactFileIndex(cwd)
+) {
   return uniqueSorted([
     ...extractPathLikeStringsFromText(text),
-    ...resolveBareArtifactPathCandidates(cwd, extractBareArtifactFileNames(text)),
+    ...resolveBareArtifactPathCandidates(artifactIndex, extractBareArtifactFileNames(text)),
     ...extractCommandSurfacePathsFromMarkdown(text)
   ]);
 }
@@ -189,17 +197,33 @@ function extractBareArtifactFileNames(text: string) {
   return [...candidates].sort((left, right) => left.localeCompare(right));
 }
 
-function resolveBareArtifactPathCandidates(cwd: string, fileNames: readonly string[]) {
+/** Known artifact files of one root, keyed by lower-cased basename. */
+export type ArtifactFileIndex = () => ReadonlyMap<string, readonly string[]>;
+
+/**
+ * Walking the artifact roots is expensive in large repositories, so callers that
+ * extract from many task cards share one index. It is built on first use and
+ * lives only as long as the caller holds it; there is no module-level cache.
+ */
+export function createArtifactFileIndex(cwd: string): ArtifactFileIndex {
+  let index: Map<string, string[]> | null = null;
+  return () => {
+    if (index) return index;
+    index = new Map<string, string[]>();
+    for (const artifactPath of listKnownArtifactFiles(cwd)) {
+      const key = path.basename(artifactPath).toLowerCase();
+      const existing = index.get(key) ?? [];
+      existing.push(artifactPath);
+      index.set(key, existing);
+    }
+    return index;
+  };
+}
+
+function resolveBareArtifactPathCandidates(artifactIndex: ArtifactFileIndex, fileNames: readonly string[]) {
   if (fileNames.length === 0) return [];
   const output = new Set<string>();
-  const knownArtifactFiles = listKnownArtifactFiles(cwd);
-  const artifactFilesByBasename = new Map<string, string[]>();
-  for (const artifactPath of knownArtifactFiles) {
-    const key = path.basename(artifactPath).toLowerCase();
-    const existing = artifactFilesByBasename.get(key) ?? [];
-    existing.push(artifactPath);
-    artifactFilesByBasename.set(key, existing);
-  }
+  const artifactFilesByBasename = artifactIndex();
 
   for (const fileName of fileNames) {
     for (const candidateName of artifactFileNameVariants(fileName)) {
