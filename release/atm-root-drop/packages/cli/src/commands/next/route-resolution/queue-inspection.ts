@@ -14,7 +14,7 @@ import {
   countTokenOverlap
 } from '../match-and-sort.ts';
 import { buildPromptScopedQueueClaimCommand } from '../prompt-scope-resolution.ts';
-import { readConfiguredPlanningRoots, shouldReportPlanningRootMissing } from '../../planning-repo-root.ts';
+import { createStoredPlanningPathResolver, readConfiguredPlanningRoots, shouldReportPlanningRootMissing } from '../../planning-repo-root.ts';
 import { resolveCandidatePlanningRoots } from '../planning-root-preference.ts';
 import { bootstrapTaskId } from '../../governance-runtime.ts';
 import { CliError, parseJsonText, quoteCliValue } from '../../shared.ts';
@@ -96,6 +96,7 @@ export function inspectImportedTaskQueue(
       });
   profile.mark('resolve-planning-roots');
   const artifactIndex = createArtifactFileIndex(cwd);
+  const resolveStoredPath = createStoredPlanningPathResolver(cwd);
   const taskStorePath = path.join(cwd, '.atm', 'history', 'tasks');
   const jsonTasks = existsSync(taskStorePath) ? readdirSync(taskStorePath)
     .filter((entry) => entry.endsWith('.json'))
@@ -230,7 +231,7 @@ export function inspectImportedTaskQueue(
           activeClaimIntent: claimRecord.state === 'active' && typeof claimRecord.intent === 'string'
             ? claimRecord.intent
             : (claimRecord.state === 'active' ? 'write' : null)
-        }, cwd)];
+        }, cwd, resolveStoredPath)];
       } catch {
         return [];
       }
@@ -303,7 +304,7 @@ export function inspectImportedTaskQueue(
         activeClaimActorId: null,
         activeClaimLaneSessionId: null,
         activeClaimIntent: null
-      }, cwd);
+      }, cwd, resolveStoredPath);
     })
     .filter((entry): entry is ImportedTaskSummaryWithOutOfScope => entry !== null);
   profile.mark('read-markdown-tasks');

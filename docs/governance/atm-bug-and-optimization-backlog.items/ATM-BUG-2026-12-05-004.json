@@ -1,0 +1,14 @@
+{
+  "schemaId": "atm.governanceBacklogItem.v1",
+  "date": "2026-12-05",
+  "repo": "AI-Atomic-Framework",
+  "type": "Bug",
+  "severity": "High",
+  "status": "Fixed in source",
+  "id": "ATM-BUG-2026-12-05-004",
+  "area": "framework temp claim commit auto-stage and preview",
+  "finding": "After a retained runner build, a temporary framework claim on one tracked file made git commit --auto-stage select many ignored packages/cli/dist declaration files. The paths came from the actor's runner-sync receipt inventory, which widens the claimed scope, and auto-stage treated each inventory path as an exact declaration. git commit --dry-run reported success while the real commit refused with ATM_COMMIT_UNDECLARED_IGNORED_PATH and rolled back.",
+  "expectedBehavior": "Auto-stage discovers ignored files only from the exact file declarations of the canonical lock, and the preview applies the same candidate admission rule as the sealed commit without writing the index.",
+  "evidenceOrRepro": "On 0.1.37: ATM_RETAIN_RELEASE_ARTIFACTS=1 npm run build, claim .github/workflows/release-npm.yml, modify it, run git commit --auto-stage with and without --dry-run. Regression: tests/cli/framework-temp-exact-declaration.test.ts.",
+  "followUp": "Separately review whether a runner-sync receipt left by an earlier claim of the same actor should keep widening a later, narrower claim to its tracked outputs."
+}
