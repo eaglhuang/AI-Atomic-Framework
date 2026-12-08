@@ -284,7 +284,7 @@ export function isIgnorableFrameworkCommitStagingSideEffect(filePath) {
     }
     return isIgnorableTaskScopedDirtySideEffect(filePath);
 }
-export function autoStageFrameworkClaimFiles(cwd, actorId, apply = true, claimedFilesOverride = null) {
+export function autoStageFrameworkClaimFiles(cwd, actorId, apply = true, claimedFilesOverride = null, declaredFiles = null) {
     const claimedFiles = new Set(claimedFilesOverride ?? readActiveFrameworkClaimFiles(cwd, actorId));
     if (claimedFiles.size === 0) {
         return [];
@@ -292,7 +292,9 @@ export function autoStageFrameworkClaimFiles(cwd, actorId, apply = true, claimed
     const stagedFiles = new Set(readStagedFiles(cwd));
     const releaseGeneratedArtifacts = readReleaseGeneratedArtifactPaths(cwd);
     const ownerScope = { cwd, currentTaskId: frameworkTempTaskId(actorId) };
-    const candidates = uniqueSorted(listTaskScopedWorktreeDirtyFiles(cwd, [...claimedFiles], releaseGeneratedArtifacts).filter((filePath) => {
+    const candidates = uniqueSorted(
+    // Receipt inventory widens the claimed scope but never declares an ignored file.
+    listTaskScopedWorktreeDirtyFiles(cwd, declaredFiles ?? [...claimedFiles], releaseGeneratedArtifacts).filter((filePath) => {
         const normalized = normalizeRelativePath(filePath);
         const exactClaim = [...claimedFiles].some((scope) => normalizeRelativePath(scope) === normalized);
         return !stagedFiles.has(filePath)
