@@ -7,8 +7,8 @@ import { normalizeOptionalTaskPath } from '../intent-normalizers.js';
 import { uniqueSorted } from '../view-projections.js';
 import { extractPromptFileTokens } from './intent.js';
 import { listFilesRecursive } from './task-card-discovery.js';
-export function finalizeImportedTaskSummary(task, cwd) {
-    const partition = partitionTaskScope(task, cwd ? { cwd } : undefined);
+export function finalizeImportedTaskSummary(task, cwd, resolveStoredPath) {
+    const partition = partitionTaskScope(task, cwd ? { cwd, resolveStoredPath } : undefined);
     return {
         ...task,
         planningReadOnlyPaths: partition.planningContext.readOnlyPaths,

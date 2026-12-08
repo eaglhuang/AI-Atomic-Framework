@@ -14,7 +14,7 @@ import {
   countTokenOverlap
 } from '../match-and-sort.ts';
 import { buildPromptScopedQueueClaimCommand } from '../prompt-scope-resolution.ts';
-import { readConfiguredPlanningRoots, shouldReportPlanningRootMissing } from '../../planning-repo-root.ts';
+import { readConfiguredPlanningRoots, shouldReportPlanningRootMissing, type StoredPlanningPathResolver } from '../../planning-repo-root.ts';
 import { resolveCandidatePlanningRoots } from '../planning-root-preference.ts';
 import { bootstrapTaskId } from '../../governance-runtime.ts';
 import { CliError, parseJsonText, quoteCliValue } from '../../shared.ts';
@@ -78,8 +78,8 @@ export interface ImportedTaskSummaryWithOutOfScope extends ImportedTaskSummary {
   readonly outOfScope?: readonly string[];
 }
 
-export function finalizeImportedTaskSummary(task: Omit<ImportedTaskSummary, 'planningReadOnlyPaths' | 'planningMirrorPaths' | 'targetAllowedFiles'> & { readonly outOfScope?: readonly string[] }, cwd?: string): ImportedTaskSummaryWithOutOfScope {
-  const partition = partitionTaskScope(task, cwd ? { cwd } : undefined);
+export function finalizeImportedTaskSummary(task: Omit<ImportedTaskSummary, 'planningReadOnlyPaths' | 'planningMirrorPaths' | 'targetAllowedFiles'> & { readonly outOfScope?: readonly string[] }, cwd?: string, resolveStoredPath?: StoredPlanningPathResolver): ImportedTaskSummaryWithOutOfScope {
+  const partition = partitionTaskScope(task, cwd ? { cwd, resolveStoredPath } : undefined);
   return {
     ...task,
     planningReadOnlyPaths: partition.planningContext.readOnlyPaths,

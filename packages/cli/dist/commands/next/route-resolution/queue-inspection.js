@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { allowsPlanningMirror, statusQueueWeight } from '../match-and-sort.js';
-import { readConfiguredPlanningRoots, shouldReportPlanningRootMissing } from '../../planning-repo-root.js';
+import { createStoredPlanningPathResolver, readConfiguredPlanningRoots, shouldReportPlanningRootMissing } from '../../planning-repo-root.js';
 import { resolveCandidatePlanningRoots } from '../planning-root-preference.js';
 import { bootstrapTaskId } from '../../governance-runtime.js';
 import { parseJsonText } from '../../shared.js';
@@ -29,6 +29,7 @@ export function inspectImportedTaskQueue(cwd, taskIntent, claimIntent = 'write',
         });
     profile.mark('resolve-planning-roots');
     const artifactIndex = createArtifactFileIndex(cwd);
+    const resolveStoredPath = createStoredPlanningPathResolver(cwd);
     const taskStorePath = path.join(cwd, '.atm', 'history', 'tasks');
     const jsonTasks = existsSync(taskStorePath) ? readdirSync(taskStorePath)
         .filter((entry) => entry.endsWith('.json'))
@@ -165,7 +166,7 @@ export function inspectImportedTaskQueue(cwd, taskIntent, claimIntent = 'write',
                     activeClaimIntent: claimRecord.state === 'active' && typeof claimRecord.intent === 'string'
                         ? claimRecord.intent
                         : (claimRecord.state === 'active' ? 'write' : null)
-                }, cwd)];
+                }, cwd, resolveStoredPath)];
         }
         catch {
             return [];
@@ -240,7 +241,7 @@ export function inspectImportedTaskQueue(cwd, taskIntent, claimIntent = 'write',
             activeClaimActorId: null,
             activeClaimLaneSessionId: null,
             activeClaimIntent: null
-        }, cwd);
+        }, cwd, resolveStoredPath);
     })
         .filter((entry) => entry !== null);
     profile.mark('read-markdown-tasks');
