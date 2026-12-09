@@ -1,0 +1,14 @@
+{
+  "schemaId": "atm.governanceBacklogItem.v1",
+  "date": "2026-12-09",
+  "repo": "AI-Atomic-Framework",
+  "type": "Bug",
+  "severity": "High",
+  "status": "Fixed in source; frozen publication pending",
+  "id": "ATM-BUG-2026-12-09-001",
+  "area": "Lane capability authority / adopted lane vs renewed claim lane",
+  "finding": "taskflow close --write returned ATM_LANE_BORROWED_ACTOR_BLOCKED for the claim owner actor after it had explicitly run lane adopt --confirm and exported the adopted lane. Causal rule: tasks renew on a claim whose lane had passed its TTL mints a replacement lane and records it on the claim, so the claim owner lane becomes the new lane. lane adopt keeps the adopted lane id and only rebinds the claim when that id is already the claim lane, so adopting the stale pre-renew lane leaves the claim on the minted lane. The capability gate accepted only an exact owner-lane match, an adoption chain ending at the owner lane (the minted lane records no predecessor), or a proxy receipt, so a lane the owner actor legitimately adopted was refused. The refusal also advertised lane proxy grant, while the command is lane proxy-grant.",
+  "expectedBehavior": "A live lane that the claim owner actor explicitly adopted (status adopted, recorded adoption source, lane actor equal to the claim owner and the executing actor) is accepted as the executing lane for that actor's own claims. A different actor, a never-adopted lane and an expired adopted lane stay blocked, and ownership and evidence checks are unchanged.",
+  "evidenceOrRepro": "tests/cli/lane-adopted-same-actor-capability.test.ts reproduces renew-mints-replacement-lane then adopt of the stale lane (blocked before the fix, decisionClass adopted-same-actor-lane after) and covers other-actor, unadopted and expired-lane blocks. Existing lane capability, parity, dual-session and adopt tests still pass.",
+  "followUp": "Frozen runner publication pending. Consider recording the predecessor lane on the lane minted by an expired-lane renewal so adoption lineage links both lanes."
+}
