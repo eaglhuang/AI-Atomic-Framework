@@ -390,7 +390,7 @@ export function buildTaskflowCommitBundle(input) {
     }
     const effectiveDeliverables = uniqueSorted([...(directoryExpansion.ok ? directoryExpansion.effectiveDeliverables : deliverables), ...effectiveRuntimeDeliverables]);
     const planningForScope = resolvePlanningPath(targetRepoRoot, input.planningMirrorPath);
-    const planningOwnedDeliverables = new Set(resolveTaskflowPlanningOwnedDeliverables({ cwd: targetRepoRoot, taskDocument, planningRepoRoot: planningForScope.repoRoot, planningRelativePaths: planningForScope.relativePath ? [planningForScope.relativePath, ...(input.extraPlanningStageFiles ?? [])] : [] }));
+    const planningOwnedDeliverables = new Set(resolveTaskflowPlanningOwnedDeliverables({ cwd: targetRepoRoot, taskDocument, planningRepoRoot: planningForScope.repoRoot, planningRelativePaths: planningForScope.relativePath ? [planningForScope.relativePath, ...(input.extraPlanningStageFiles ?? [])] : [], candidateDeliverables: effectiveDeliverables }));
     for (const del of effectiveDeliverables) {
         const isAllowed = allowed.some((all) => taskflowPathMatches(del, all)) || planningOwnedDeliverables.has(normalizeTaskflowRelativePath(del));
         if (!isAllowed) {
