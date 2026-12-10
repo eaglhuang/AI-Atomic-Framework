@@ -1,0 +1,14 @@
+{
+  "schemaId": "atm.governanceBacklogItem.v1",
+  "date": "2026-12-11",
+  "repo": "AI-Atomic-Framework",
+  "type": "Bug",
+  "severity": "High",
+  "status": "Open",
+  "id": "ATM-BUG-2026-12-11-002",
+  "area": "Taskflow close commit bundle / in-scope modified deliverables omitted",
+  "finding": "taskflow close --write (0.1.40) committed the close bundle without two in-scope modified delivery files of the task: .atm/runtime/pinned-runner.json and the task-import report. After close the task write ticket no longer covered those paths, so a follow-up atm git commit --task returned ATM_WRITE_TICKET_SCOPE_VIOLATION and there was no governed route to deliver the remaining files for the already closed task. In a related 0.1.41 runner sync, git commit --auto-stage also did not stage the modified pinned-runner.json; it had to be added manually with git add before the governed commit wrapper accepted it. Root cause is unavailable: it is not yet known whether the close bundle builder and auto-stage both derive their file set from a source that excludes these runtime/report paths, or whether they are filtered by a separate runtime-path rule.",
+  "expectedBehavior": "taskflow close --write either includes every modified file inside the task scope in the close bundle, or fails before writing with a precise code that lists the uncommitted in-scope files and a runnable recovery command. After close, an omitted in-scope deliverable has a governed post-close delivery route instead of a write-ticket scope violation. git commit --auto-stage stages every modified file covered by the active claim or ticket, including pinned-runner.json, or reports the skipped paths explicitly.",
+  "evidenceOrRepro": "Observed in 3KLife PROG-2-11503 on ATM 0.1.40 (close left pinned-runner.json and the task-import report modified; follow-up governed commit refused with ATM_WRITE_TICKET_SCOPE_VIOLATION) and during the 0.1.41 adopter runner sync (auto-stage omitted pinned-runner.json). No minimized framework repro exists yet.",
+  "followUp": "Add a close-time completeness check comparing the dirty in-scope file set against the staged bundle. Check whether ATM-BUG-2026-08-13-023 (auto-stage resolved from a stale ticket grant) shares the same bundle-resolution seam."
+}
