@@ -100,7 +100,7 @@ const card = 'docs/agent-briefs/tasks/PROG/PROG-2-0001.md';
   assert.match(String(bundle.targetRepo.reason), /PROG-2-0002\.md" falls outside active direction lock/);
 }
 
-// 4. Close-derived card deliverable (ATM-BUG-2026-12-11-002): the card is not a
+// 4. Close-derived card deliverable (ATM-BUG-2026-12-11-004): the card is not a
 // declared deliverable, but the declared list holds only .atm/ runtime paths, so
 // the close bundle derives its deliverables from scopePaths and pulls the card
 // in.  The lock lists the card as planningReadOnlyPaths (absolute) and the
