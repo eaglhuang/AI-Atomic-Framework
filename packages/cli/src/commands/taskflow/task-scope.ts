@@ -80,6 +80,30 @@ export function resolveTaskflowDeclaredFiles(cwd: string, taskId: string, taskDo
     : declaredTargetFiles;
 }
 
+/**
+ * Declared deliverables that the target-scope resolvers above classify as
+ * planning-scoped (the card's own planning source) and that the planning
+ * closeback commits in the same repository.  `resolveTaskflowDeclaredFiles`
+ * strips these from the target write authority, so the close bundle must
+ * route them to the planning commit instead of rejecting them as target
+ * deliverables outside the direction lock.  Anything not staged by a
+ * same-repo planning closeback stays a target deliverable and keeps the
+ * fail-closed direction-lock check.
+ */
+export function resolveTaskflowPlanningOwnedDeliverables(input: {
+  cwd: string;
+  taskDocument: Record<string, unknown>;
+  planningRepoRoot: string | null;
+  planningRelativePaths: readonly string[];
+}): readonly string[] {
+  if (!input.planningRepoRoot || path.resolve(input.planningRepoRoot) !== path.resolve(input.cwd)) return [];
+  const planningStaged = new Set(normalizeTaskScopePaths(input.cwd, input.planningRelativePaths));
+  if (planningStaged.size === 0) return [];
+  const planningScopedFiles = extractPlanningScopedFiles(input.taskDocument, input.cwd);
+  return normalizeTaskScopePaths(input.cwd, extractTaskStringList(input.taskDocument, 'deliverables'))
+    .filter((entry) => planningStaged.has(entry) && isPlanningScopedPath(input.cwd, entry, planningScopedFiles));
+}
+
 export function resolveTaskflowEffectiveDeliverables(cwd: string, taskId: string, taskDocument: Record<string, unknown>): readonly string[] {
   const planningScopedFiles = extractPlanningScopedFiles(taskDocument, cwd);
   const declaredTargetFiles = normalizeTaskScopePaths(cwd, [

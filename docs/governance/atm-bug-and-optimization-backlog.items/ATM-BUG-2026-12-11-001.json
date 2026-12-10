@@ -1,0 +1,14 @@
+{
+  "schemaId": "atm.governanceBacklogItem.v1",
+  "date": "2026-12-11",
+  "repo": "AI-Atomic-Framework",
+  "type": "Bug",
+  "severity": "High",
+  "status": "Fixed in 0.1.41",
+  "id": "ATM-BUG-2026-12-11-001",
+  "area": "Taskflow close commit bundle / same-repo planning card listed as deliverable",
+  "finding": "When the planning repo and the target repo are the same and a task card lists its own card file as a deliverable, taskflow close returned ATM_TASKFLOW_CLOSE_COMMIT_BUNDLE_INCOMPLETE with 'declared deliverable <card> falls outside active direction lock / targetAllowedFiles'. Causal rule: task-scope resolveTaskflowDeclaredFiles classifies the card (source.planPath / planning mirror paths) as a planning-scoped path and strips it from the target write authority, while buildTaskflowCommitBundle re-checked every raw card deliverable against that target authority, so the two seams classified the same path differently. tasks scope add reported the card as already in allowedFiles, so there was no governed workaround.",
+  "expectedBehavior": "A declared deliverable that task-scope classifies as planning-scoped and that the same-repo planning closeback stages is routed to the planning commit and is not re-checked as a target deliverable. Target deliverables outside the direction lock, other cards that are not the planning closeback file, and cross-repo planning paths keep the fail-closed direction-lock check.",
+  "evidenceOrRepro": "tests/cli/taskflow-same-repo-card-deliverable.test.ts reproduces the exact refusal before the fix and covers the outside-lock target deliverable and foreign-card negatives after it. Found while closing 3KLife PROG-2-11155/11156.",
+  "followUp": "The separate refusal of squash messages carrying ATM-WIP: true is handled through the historical-batch evidence route and is not changed here."
+}

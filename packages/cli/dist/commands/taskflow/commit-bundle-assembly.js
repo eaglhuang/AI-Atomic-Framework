@@ -13,7 +13,7 @@ import { loadTaskDocumentOrThrow } from '../tasks/public-surface.js';
 import { assertCloseWindowStagingAllowed, readCloseWindowStagedIndexLockReport } from '../tasks/close-window-lock.js';
 import { validateStrictPathHeuristic } from '../tasks/task-import-validators.js';
 import { listCurrentTaskCloseEvidenceFiles } from './current-task-close-evidence.js';
-import { resolveTaskflowDeclaredFiles, resolveTaskflowEffectiveDeliverables } from './task-scope.js';
+import { resolveTaskflowDeclaredFiles, resolveTaskflowEffectiveDeliverables, resolveTaskflowPlanningOwnedDeliverables } from './task-scope.js';
 import { listTaskOwnedProtectedOverrideAuditFiles, resolveActorGitIdentityForCommit } from '../git-governance.js';
 import { resolveCommitLaneSessionId } from '../git-governance/implementation.js';
 import { resolveActorWorkSession } from '../actor-session.js';
@@ -389,8 +389,10 @@ export function buildTaskflowCommitBundle(input) {
         failClosedReason = directoryExpansion.failClosedReason;
     }
     const effectiveDeliverables = uniqueSorted([...(directoryExpansion.ok ? directoryExpansion.effectiveDeliverables : deliverables), ...effectiveRuntimeDeliverables]);
+    const planningForScope = resolvePlanningPath(targetRepoRoot, input.planningMirrorPath);
+    const planningOwnedDeliverables = new Set(resolveTaskflowPlanningOwnedDeliverables({ cwd: targetRepoRoot, taskDocument, planningRepoRoot: planningForScope.repoRoot, planningRelativePaths: planningForScope.relativePath ? [planningForScope.relativePath, ...(input.extraPlanningStageFiles ?? [])] : [] }));
     for (const del of effectiveDeliverables) {
-        const isAllowed = allowed.some((all) => taskflowPathMatches(del, all));
+        const isAllowed = allowed.some((all) => taskflowPathMatches(del, all)) || planningOwnedDeliverables.has(normalizeTaskflowRelativePath(del));
         if (!isAllowed) {
             metadataFailClosed = true;
             failClosedReason = `Task metadata error: declared deliverable "${del}" falls outside active direction lock / targetAllowedFiles.`;
@@ -403,7 +405,7 @@ export function buildTaskflowCommitBundle(input) {
         failClosedReason = 'Task metadata error: deliverables contain mixed planning-path and target-path declarations.';
     }
     for (const file of dirtyFiles) {
-        if (file.startsWith('.atm/'))
+        if (file.startsWith('.atm/') || planningOwnedDeliverables.has(file))
             continue;
         const inScope = scopePaths.some((sp) => taskflowPathMatches(file, sp));
         const isDeclared = effectiveDeliverables.some((del) => taskflowPathMatches(file, del));
