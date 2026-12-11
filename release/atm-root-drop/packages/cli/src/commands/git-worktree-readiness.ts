@@ -24,6 +24,25 @@ export interface GitWorktreeReadinessReport {
 
 export function inspectGitWorktreeReadiness(cwd: string): GitWorktreeReadinessReport {
   const resolvedCwd = path.resolve(cwd);
+  // Healthy worktrees answer all four probes in one rev-parse spawn. Any other
+  // shape (bare, not-git, error) falls through to the per-probe diagnostics below.
+  const combined = runGit(resolvedCwd, ['rev-parse', '--is-bare-repository', '--is-inside-work-tree', '--show-toplevel', '--git-dir']);
+  const combinedLines = combined.stdout.split(/\r?\n/).map((line) => line.trim());
+  if (combined.ok && combinedLines[0] === 'false' && combinedLines[1] === 'true' && combinedLines[2] && combinedLines[3]) {
+    const combinedGitDirPath = resolveGitDirPath(resolvedCwd, combinedLines[3]);
+    return {
+      ok: true,
+      status: 'ready',
+      cwd: resolvedCwd,
+      worktreeRoot: toPortablePath(combinedLines[2]),
+      gitDir: combinedGitDirPath ? toPortablePath(combinedGitDirPath) : null,
+      isBareRepository: false,
+      isInsideWorkTree: true,
+      reason: null,
+      localConfigLikely: false,
+      recommendedFixCommand: null
+    };
+  }
   const bare = runGit(resolvedCwd, ['rev-parse', '--is-bare-repository']);
   const inside = runGit(resolvedCwd, ['rev-parse', '--is-inside-work-tree']);
   const root = runGit(resolvedCwd, ['rev-parse', '--show-toplevel']);
