@@ -24,9 +24,11 @@ const adapterHookEvents = { copilot: ['sessionStart', 'userPromptSubmitted', 'pr
 /** Poll window for piped hook stdin when data may arrive shortly after process start. */
 const HOOK_STDIN_POLL_MS = 50;
 const HOOK_STDIN_CHUNK_BYTES = 64 * 1024;
+/** Upper bound for the CLI entry to wait for EOF on piped hook stdin. */
+const HOOK_STDIN_ASYNC_TIMEOUT_MS = 2000;
 const hookStdinSleepBuffer = new Int32Array(new SharedArrayBuffer(4));
-export function runIntegrationHookInvocation(argv) {
-    const options = parseHookInvocationArgs(argv);
+export function runIntegrationHookInvocation(argv, preloaded = {}) {
+    const options = parseHookInvocationArgs(argv, preloaded);
     if (options.event === 'pre-agent') {
         return runPreAgentHook(options);
     }
@@ -109,7 +111,11 @@ function runPreToolHook(options) {
     const toolFiles = uniqueSorted([...options.files, ...extractFilesFromPayload(options.stdinPayload), ...extractFilesFromCommand(options.command ?? '')]);
     const toolCommand = options.command ?? extractCommandFromPayload(options.stdinPayload);
     const gitCommitIntent = /\bgit(?:\.exe)?\s+commit\b/i.test(toolCommand ?? '');
-    const status = createFrameworkModeStatus({ cwd: options.cwd, files: toolFiles, targetRepo: options.targetRepo });
+    if (isReadOnlyFastPathEligible(options.toolName, toolCommand)) {
+        return makeResult({ ok: true, command: 'integration', cwd: options.cwd, messages: [message('info', 'ATM_INTEGRATION_PRE_TOOL_OK', 'ATM pre-tool hook passed (read-only tool).', { editor: options.editor, toolName: options.toolName, fastPath: 'read-only-tool' })], evidence: { action: 'hook pre-tool', editor: options.editor, toolName: options.toolName, toolFiles, fastPath: 'read-only-tool' } });
+    }
+    // Only a commit's verdict depends on the repo-wide dirty set; every other check reads the tool's declared files.
+    const status = createFrameworkModeStatus({ cwd: options.cwd, files: toolFiles, targetRepo: options.targetRepo, declaredFilesOnly: !gitCommitIntent });
     const frameworkRoot = status.targetRepoIdentity?.isFrameworkRepo && status.targetRepo ? status.targetRepo : status.repoIdentity.isFrameworkRepo ? options.cwd : null;
     const mutatingIntent = isMutatingToolIntent(options.toolName, toolCommand);
     const criticalFiles = frameworkRoot ? toolFiles.map((entry) => normalizePathForFrameworkRoot(entry, frameworkRoot)).filter(isAtmCriticalNonDocSurface) : [];
@@ -272,7 +278,7 @@ function runPreToolHook(options) {
         }
     });
 }
-function parseHookInvocationArgs(argv) {
+function parseHookInvocationArgs(argv, preloaded = {}) {
     const skipStdin = shouldSkipHookStdin(argv);
     const state = { cwd: process.cwd(), event: null, editor: null, prompt: null, toolName: null, command: null, files: [], targetRepo: null };
     for (let index = 0; index < argv.length; index += 1) {
@@ -322,7 +328,7 @@ function parseHookInvocationArgs(argv) {
     if (!state.event) {
         throw new CliError('ATM_CLI_USAGE', 'integration hook requires an event: pre-agent | pre-tool', { exitCode: 2 });
     }
-    const stdinPayload = readOptionalStdinJson(skipStdin);
+    const stdinPayload = skipStdin ? null : 'stdinPayload' in preloaded ? preloaded.stdinPayload : readOptionalStdinJson(skipStdin);
     const payloadEditor = readStringPath(stdinPayload, ['editor', 'editorId', 'source']);
     const payloadTargetRepo = readStringPath(stdinPayload, ['targetRepo', 'target_repo', 'repository', 'repoPath', 'repo_path']);
     return { cwd: path.resolve(state.cwd), event: state.event, editor: normalizeAdapterId(state.editor ?? payloadEditor ?? 'unknown'), prompt: state.prompt ?? readStringPath(stdinPayload, ['prompt', 'userPrompt', 'transcript']),
@@ -440,6 +446,35 @@ function shouldSkipHookStdin(argv) {
         return true;
     const envValue = process.env.ATM_HOOK_NO_STDIN;
     return envValue === '1' || envValue === 'true';
+}
+/**
+ * CLI entry reader. Collects piped stdin on the event loop until EOF, bounded by
+ * a timeout so an idle inherited pipe cannot hang the hook. The synchronous
+ * reader below races a 50ms poll against node child start-up, which loses on
+ * Windows and silently drops the editor payload (tool name, files, command).
+ */
+export function readHookInvocationStdinPayload(argv) {
+    if (shouldSkipHookStdin(argv) || process.stdin.isTTY)
+        return Promise.resolve(null);
+    const configured = Number(process.env.ATM_HOOK_STDIN_TIMEOUT_MS);
+    const timeoutMs = Number.isFinite(configured) && configured > 0 ? configured : HOOK_STDIN_ASYNC_TIMEOUT_MS;
+    return new Promise((resolve) => {
+        const stdin = process.stdin;
+        const chunks = [];
+        let settled = false;
+        const onData = (chunk) => { chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)); };
+        const finish = () => { if (settled)
+            return; settled = true; clearTimeout(timer); stdin.off('data', onData); stdin.off('end', finish); stdin.off('error', finish); try {
+            stdin.pause();
+            stdin.destroy();
+        }
+        catch { } resolve(parseStdinJsonFromText(Buffer.concat(chunks).toString('utf8'))); };
+        const timer = setTimeout(finish, timeoutMs);
+        stdin.on('data', onData);
+        stdin.once('end', finish);
+        stdin.once('error', finish);
+        stdin.resume();
+    });
 }
 /** Read optional JSON from piped stdin; exported for regression tests. */
 export function readOptionalStdinJson(skipStdin = false) { if (skipStdin || shouldSkipHookStdin([]))
@@ -758,11 +793,27 @@ function isAuthorizedStaticEvidenceArtifactCommand(command) {
         return false;
     return /\batm\.mjs\b/.test(normalized) || /\bnpm\s+run\s+validate:/i.test(normalized) || /\bnode\s+--strip-types\s+scripts\/validate-/i.test(normalized) || /\bnode\s+scripts\//i.test(normalized);
 }
+/**
+ * Host tool intent table shared by the read-only fast path and the mutating
+ * intent checks. Tools absent from the table are classified by command, and
+ * default to mutating (fail closed).
+ */
+const hostToolIntentByName = {
+    read: 'read-only', grep: 'read-only', glob: 'read-only', ls: 'read-only', list: 'read-only', search: 'read-only', view: 'read-only', open: 'read-only',
+    edit: 'mutating', write: 'mutating', multiedit: 'mutating', notebookedit: 'mutating', bash: 'mutating', shell: 'mutating', terminal: 'mutating', powershell: 'mutating'
+};
+function classifyHostToolIntent(toolName) { return hostToolIntentByName[String(toolName ?? '').trim().toLowerCase()] ?? null; }
+/**
+ * A tool the table names read-only, carrying no shell command, cannot write a
+ * file, stage, or commit. Every pre-tool deny is about writes, raw Git, or
+ * restricted execution, so such a call skips repository inspection entirely.
+ */
+function isReadOnlyFastPathEligible(toolName, command) { return classifyHostToolIntent(toolName) === 'read-only' && !command?.trim(); }
 function isMutatingToolIntent(toolName, command) {
-    const normalizedToolName = String(toolName ?? '').trim().toLowerCase();
-    if (/^(read|grep|glob|ls|list|search|view|open)$/i.test(normalizedToolName))
+    const toolIntent = classifyHostToolIntent(toolName);
+    if (toolIntent === 'read-only')
         return false;
-    if (/^(edit|write|multiedit|notebookedit|bash|shell|terminal|powershell)$/i.test(normalizedToolName))
+    if (toolIntent === 'mutating')
         return true;
     if (command) {
         const normalizedCommand = command.trim().toLowerCase();
