@@ -151,8 +151,8 @@ function isCanonicalTaskflowDeliverableCandidate(value) { const normalized = nor
     return false; if (/[\\/]$/.test(normalized))
     return false; if (validateStrictPathHeuristic(normalized))
     return false; return true; }
-function extractTaskflowDeliverables(taskDocument) { const explicit = uniqueSorted(extractTaskStringList(taskDocument, 'deliverables').filter(isCanonicalTaskflowDeliverableCandidate)); if (explicit.length > 0)
-    return explicit; const scopePaths = extractTaskStringList(taskDocument, 'scopePaths'); return uniqueSorted(scopePaths.filter(isCanonicalTaskflowDeliverableCandidate)); }
+function extractTaskflowDeliverables(taskDocument) { const explicit = uniqueSorted(extractTaskStringList(taskDocument, 'deliverables').filter(isCanonicalTaskflowDeliverableCandidate)); if (explicit.some((entry) => !entry.startsWith('.atm/')))
+    return explicit; const scopePaths = extractTaskStringList(taskDocument, 'scopePaths'); return uniqueSorted([...explicit, ...scopePaths.filter((entry) => isCanonicalTaskflowDeliverableCandidate(entry) && !entry.startsWith('.atm/'))]); }
 function sourcePlanPathOf(taskDocument) { const source = taskDocument.source; if (!source || typeof source !== 'object' || Array.isArray(source))
     return null; const planPath = source.planPath; return typeof planPath === 'string' && planPath.trim() ? planPath.trim() : null; }
 function taskflowPathMatches(filePath, declaredPath) { return isPathAllowedByScope(filePath, [declaredPath]); }
