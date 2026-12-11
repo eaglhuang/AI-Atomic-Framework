@@ -14,6 +14,7 @@ import { assertCloseWindowStagingAllowed, readCloseWindowStagedIndexLockReport }
 import { validateStrictPathHeuristic } from '../tasks/task-import-validators.js';
 import { listCurrentTaskCloseEvidenceFiles } from './current-task-close-evidence.js';
 import { resolveTaskflowDeclaredFiles, resolveTaskflowEffectiveDeliverables, resolveTaskflowPlanningOwnedDeliverables } from './task-scope.js';
+import { isTaskflowDeliverableEligiblePath } from './atm-deliverable-paths.js';
 import { listTaskOwnedProtectedOverrideAuditFiles, resolveActorGitIdentityForCommit } from '../git-governance.js';
 import { resolveCommitLaneSessionId } from '../git-governance/implementation.js';
 import { resolveActorWorkSession } from '../actor-session.js';
@@ -146,7 +147,7 @@ function appendSealTrailers(messageText, receipt, surface, laneSessionId = null)
 }
 function extractTaskStringList(taskDocument, key) { const value = taskDocument[key]; return Array.isArray(value) ? value.map((entry) => typeof entry === 'string' ? normalizeMarkdownPathDeclaration(entry) : '').filter(Boolean) : []; }
 function isCanonicalTaskflowDeliverableCandidate(value) { const normalized = normalizeMarkdownPathDeclaration(value); if (!normalized)
-    return false; if (normalized.startsWith('.atm/'))
+    return false; if (!isTaskflowDeliverableEligiblePath(normalized))
     return false; if (/[\\/]$/.test(normalized))
     return false; if (validateStrictPathHeuristic(normalized))
     return false; return true; }
@@ -361,11 +362,11 @@ export function buildTaskflowCommitBundle(input) {
     const targetAllowedFiles = extractTaskStringList(taskDocument, 'targetAllowedFiles');
     const effectiveRuntimeDeliverables = [...resolveTaskflowEffectiveDeliverables(targetRepoRoot, input.taskId, taskDocument)];
     const declaredIgnoredScope = extractTaskStringList(taskDocument, 'deliverables');
-    const dirtyFiles = uniqueSorted([...getDirtyFiles(targetRepoRoot), ...listTaskDeclaredIgnoredWorktreeFiles(targetRepoRoot, declaredIgnoredScope)]);
+    const dirtyFiles = uniqueSorted([...getDirtyFiles(targetRepoRoot), ...listTaskDeclaredIgnoredWorktreeFiles(targetRepoRoot, declaredIgnoredScope).filter((file) => !file.startsWith('.atm/'))]);
     const historicalCommitted = getHistoricalCommittedFiles(targetRepoRoot, input.historicalDeliveryRefs ?? []);
     const historicalCloseback = historicalCommitted.length > 0;
     const historyOnlyCloseback = historicalCloseback && isHistoricalEvidenceOnlyScope(scopePaths);
-    let allowed = uniqueSorted([...targetAllowedFiles, ...resolveTaskflowDeclaredFiles(targetRepoRoot, input.taskId, taskDocument).filter((entry) => !entry.startsWith('.atm/'))]);
+    let allowed = uniqueSorted([...targetAllowedFiles, ...resolveTaskflowDeclaredFiles(targetRepoRoot, input.taskId, taskDocument).filter(isTaskflowDeliverableEligiblePath)]);
     if (allowed.length === 0) {
         allowed = scopePaths;
     }
@@ -405,7 +406,7 @@ export function buildTaskflowCommitBundle(input) {
         failClosedReason = 'Task metadata error: deliverables contain mixed planning-path and target-path declarations.';
     }
     for (const file of dirtyFiles) {
-        if (file.startsWith('.atm/') || planningOwnedDeliverables.has(file))
+        if (planningOwnedDeliverables.has(file) || (file.startsWith('.atm/') && !(isTaskflowDeliverableEligiblePath(file) && (effectiveDeliverables.some((del) => taskflowPathMatches(file, del)) || scopePaths.some((sp) => normalizeTaskflowRelativePath(sp) === file)))))
             continue;
         const inScope = scopePaths.some((sp) => taskflowPathMatches(file, sp));
         const isDeclared = effectiveDeliverables.some((del) => taskflowPathMatches(file, del));
