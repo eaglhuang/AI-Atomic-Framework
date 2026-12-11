@@ -81,26 +81,32 @@ export function resolveTaskflowDeclaredFiles(cwd: string, taskId: string, taskDo
 }
 
 /**
- * Declared deliverables that the target-scope resolvers above classify as
- * planning-scoped (the card's own planning source) and that the planning
- * closeback commits in the same repository.  `resolveTaskflowDeclaredFiles`
- * strips these from the target write authority, so the close bundle must
- * route them to the planning commit instead of rejecting them as target
- * deliverables outside the direction lock.  Anything not staged by a
- * same-repo planning closeback stays a target deliverable and keeps the
- * fail-closed direction-lock check.
+ * Planning-scope classifier for the close bundle (INV-ATM-009).  Of the
+ * deliverables the bundle actually enforces -- whether declared in
+ * `deliverables` or derived by the close flow (e.g. the `scopePaths`
+ * fallback that pulls in the task card) -- returns the ones that the
+ * target-scope resolvers above classify as planning-scoped (the card's own
+ * planning source) and that the planning closeback commits in the same
+ * repository.  `resolveTaskflowDeclaredFiles` strips these from the target
+ * write authority, so the close bundle must route them to the planning commit
+ * instead of rejecting them as target deliverables outside the direction lock.
+ * Anything not staged by a same-repo planning closeback (other cards, real
+ * target files, cross-repo planning paths) stays a target deliverable and
+ * keeps the fail-closed direction-lock check.
  */
 export function resolveTaskflowPlanningOwnedDeliverables(input: {
   cwd: string;
   taskDocument: Record<string, unknown>;
   planningRepoRoot: string | null;
   planningRelativePaths: readonly string[];
+  /** Deliverables enforced by the close bundle; defaults to the declared `deliverables` list. */
+  candidateDeliverables?: readonly string[];
 }): readonly string[] {
   if (!input.planningRepoRoot || path.resolve(input.planningRepoRoot) !== path.resolve(input.cwd)) return [];
   const planningStaged = new Set(normalizeTaskScopePaths(input.cwd, input.planningRelativePaths));
   if (planningStaged.size === 0) return [];
   const planningScopedFiles = extractPlanningScopedFiles(input.taskDocument, input.cwd);
-  return normalizeTaskScopePaths(input.cwd, extractTaskStringList(input.taskDocument, 'deliverables'))
+  return normalizeTaskScopePaths(input.cwd, input.candidateDeliverables ?? extractTaskStringList(input.taskDocument, 'deliverables'))
     .filter((entry) => planningStaged.has(entry) && isPlanningScopedPath(input.cwd, entry, planningScopedFiles));
 }
 
