@@ -1,0 +1,14 @@
+{
+  "schemaId": "atm.governanceBacklogItem.v1",
+  "date": "2026-12-11",
+  "repo": "AI-Atomic-Framework",
+  "type": "Bug",
+  "severity": "Critical",
+  "status": "Fixed in 0.1.44",
+  "id": "ATM-BUG-2026-12-11-005",
+  "area": "Editor integration hooks / pre-tool hook and Stop-hook task audit cost",
+  "finding": "With dozens of Claude Code agents, the PreToolUse hook (integration hook pre-tool) and the Stop hook (tasks audit) saturated CPU with node-spawned git.exe processes. Measured on Windows: (1) the synchronous stdin reader raced a 50ms poll against node child start-up, always lost, and dropped the editor payload, so toolName, files, and command were null on every call; (2) with no declared files, createFrameworkModeStatus scanned the whole dirty worktree (git diff, git diff --cached, git ls-files --others) on every tool call, about 17-34s per hook in this repo; (3) inspectGitWorktreeReadiness spawned four separate rev-parse probes; (4) tasks audit spawned git rev-parse --git-common-dir once per task document (3506 spawns, about 9 minutes, on a 3KLife clone). Losing the payload also meant file- and command-scoped pre-tool checks never saw their inputs.",
+  "expectedBehavior": "The CLI entry reads the hook payload on the event loop until EOF, bounded by ATM_HOOK_STDIN_TIMEOUT_MS (default 2000ms). Read-only host tools without a command (a data-driven tool intent table; unknown tools fail closed to the full path) skip repository inspection, because every pre-tool deny concerns writes, raw Git, or restricted execution. Other tools derive framework status from their declared files; only git commit intent still reads the repo-wide dirty set. Healthy worktrees answer the readiness probes in one rev-parse spawn, and the git common dir is resolved once per cwd per process.",
+  "evidenceOrRepro": "tests/cli/integration-pre-tool-hook-performance.test.ts covers payload delivery, the zero-git read-only path, fail-closed full path for unknown tools and read-only names carrying a command, no worktree scan for Edit/Bash, kept scan for git commit, bounded idle stdin, and one common-dir spawn for a 5-task audit. Before/after timings and git spawn counts per tool are in the fix PR body.",
+  "followUp": "None for the hook. The sync readOptionalStdinJson export keeps its previous behavior for in-process callers."
+}
