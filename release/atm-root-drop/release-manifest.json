@@ -2695,6 +2695,7 @@
     "release/atm-root-drop/packages/cli/dist/commands/task-view.js",
     "release/atm-root-drop/packages/cli/dist/commands/taskflow.js",
     "release/atm-root-drop/packages/cli/dist/commands/taskflow/abandon.js",
+    "release/atm-root-drop/packages/cli/dist/commands/taskflow/atm-deliverable-paths.js",
     "release/atm-root-drop/packages/cli/dist/commands/taskflow/auto-evidence-mapper.js",
     "release/atm-root-drop/packages/cli/dist/commands/taskflow/branch-commit-queue-gate.js",
     "release/atm-root-drop/packages/cli/dist/commands/taskflow/broker-gate.js",
@@ -3604,6 +3605,7 @@
     "release/atm-root-drop/packages/cli/src/commands/task-ledger.ts",
     "release/atm-root-drop/packages/cli/src/commands/task-view.ts",
     "release/atm-root-drop/packages/cli/src/commands/taskflow.ts",
+    "release/atm-root-drop/packages/cli/src/commands/taskflow/__tests__/atm-durable-deliverable-close-bundle.spec.ts",
     "release/atm-root-drop/packages/cli/src/commands/taskflow/__tests__/auto-evidence-mapper.spec.ts",
     "release/atm-root-drop/packages/cli/src/commands/taskflow/__tests__/close-atomic-persistence.spec.ts",
     "release/atm-root-drop/packages/cli/src/commands/taskflow/__tests__/close-candidate.spec.ts",
@@ -3643,6 +3645,7 @@
     "release/atm-root-drop/packages/cli/src/commands/taskflow/__tests__/taskflow-seal-and-commit.test.ts",
     "release/atm-root-drop/packages/cli/src/commands/taskflow/__tests__/write-readiness.spec.ts",
     "release/atm-root-drop/packages/cli/src/commands/taskflow/abandon.ts",
+    "release/atm-root-drop/packages/cli/src/commands/taskflow/atm-deliverable-paths.ts",
     "release/atm-root-drop/packages/cli/src/commands/taskflow/auto-evidence-mapper.ts",
     "release/atm-root-drop/packages/cli/src/commands/taskflow/branch-commit-queue-gate.ts",
     "release/atm-root-drop/packages/cli/src/commands/taskflow/broker-gate.ts",
@@ -7471,8 +7474,8 @@
   ],
   "copyReport": {
     "schemaId": "atm.rootDropHashCopyReport.v1",
-    "copied": 0,
-    "unchanged": 7436,
+    "copied": 17,
+    "unchanged": 7422,
     "removed": 0
   },
   "buildMode": "full",
@@ -13680,7 +13683,7 @@
       },
       {
         "path": "docs/governance/atm-bug-and-optimization-backlog.items/ATM-BUG-2026-12-11-002.json",
-        "digest": "035e4833de767715ab1e8f23ee64e7ca751201c7a296d50606f44e26a24a8f80",
+        "digest": "4e291570619ebed5561bb3e66adf27edb3bad3ff03873177cf301da4e5a372ec",
         "origin": "source",
         "inputPaths": [
           "docs/governance/atm-bug-and-optimization-backlog.items/ATM-BUG-2026-12-11-002.json"
@@ -13707,7 +13710,7 @@
       },
       {
         "path": "docs/governance/atm-bug-and-optimization-backlog.md",
-        "digest": "8188c8b42c108853c062c3d698992840e962471f52fc2d170e6cdcea818850a3",
+        "digest": "d9c1182807fc1662437babdf62d563b351a5a2bf567a953d2419ff83773dd551",
         "origin": "source",
         "inputPaths": [
           "docs/governance/atm-bug-and-optimization-backlog.md"
@@ -27180,7 +27183,7 @@
       },
       {
         "path": "packages/cli/dist/build-identity.json",
-        "digest": "28d5388a94bc57265eb28646889082cad101842da6f8616d5c88aa902786e9c1",
+        "digest": "b20acb6368b4ebf7ea7524ce4f3e3a4e9a0103fae9882f0c85fb402fbda79970",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/build-identity.json"
@@ -31454,6 +31457,15 @@
         "replaceable": true
       },
       {
+        "path": "packages/cli/dist/commands/taskflow/atm-deliverable-paths.js",
+        "digest": "b56e7f6f34d02be83cf5ea9fea79639efb6fc8cd5aca119844c7b9f3322f0f13",
+        "origin": "source",
+        "inputPaths": [
+          "packages/cli/dist/commands/taskflow/atm-deliverable-paths.js"
+        ],
+        "replaceable": true
+      },
+      {
         "path": "packages/cli/dist/commands/taskflow/auto-evidence-mapper.js",
         "digest": "c8dd1476f70712d50af30234f86d96f849641d5301c6b482e21fb783029a396c",
         "origin": "source",
@@ -31599,7 +31611,7 @@
       },
       {
         "path": "packages/cli/dist/commands/taskflow/commit-bundle-assembly.js",
-        "digest": "ddec8d45008bcea1bfb00f4653fb1c386c5ddc118e529b90a4f30d89f058a51e",
+        "digest": "574c5bd3dbde315877c73ac2f0b8cb6ff22883813a7f1956f449392304b867ce",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/commands/taskflow/commit-bundle-assembly.js"
@@ -33444,7 +33456,7 @@
       },
       {
         "path": "packages/cli/dist/npm-runtime/build-identity.json",
-        "digest": "d6987ec051142472734e51d9e3fc5fded6f29fc58b966a69563f4156da651fa4",
+        "digest": "e17333791b8feb5f5535364d480a7622014980d28de87cc7dc1c7e748fbefd60",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/npm-runtime/build-identity.json"
@@ -34173,7 +34185,7 @@
       },
       {
         "path": "packages/cli/dist/npm-runtime/manifest.json",
-        "digest": "240352c486940884a26cf2833fafc0322d524e3e1c62e820e27d68329c8f7652",
+        "digest": "1ae11303e4b79328d2eef508fb1148da931bd8f58369e794471d1597fd9caa33",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/npm-runtime/manifest.json"
@@ -34182,7 +34194,7 @@
       },
       {
         "path": "packages/cli/dist/npm-runtime/runtime.mjs",
-        "digest": "472c84639540c471a209c802f5d15f76eaa690e61ea5c7d3707ce3b52b651b60",
+        "digest": "f07547ae3a7a2f10857c16f403c58346130385a5f3896d7979c60cdc2c24d730",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/npm-runtime/runtime.mjs"
@@ -39635,6 +39647,15 @@
         "replaceable": true
       },
       {
+        "path": "packages/cli/src/commands/taskflow/__tests__/atm-durable-deliverable-close-bundle.spec.ts",
+        "digest": "033ca1b03fa0cee8b56ccc353aee2b030fc8c4e01beea61c2e06f0352c6a090a",
+        "origin": "source",
+        "inputPaths": [
+          "packages/cli/src/commands/taskflow/__tests__/atm-durable-deliverable-close-bundle.spec.ts"
+        ],
+        "replaceable": true
+      },
+      {
         "path": "packages/cli/src/commands/taskflow/__tests__/auto-evidence-mapper.spec.ts",
         "digest": "d833ef46130a94715f7d2cd41a0647e3ddf09fe1108b4b995135191d041561cb",
         "origin": "source",
@@ -39986,6 +40007,15 @@
         "replaceable": true
       },
       {
+        "path": "packages/cli/src/commands/taskflow/atm-deliverable-paths.ts",
+        "digest": "53090b2872aef098626d2a38d887c11031f106e7f02c4a2c15bfe8c62b5904af",
+        "origin": "source",
+        "inputPaths": [
+          "packages/cli/src/commands/taskflow/atm-deliverable-paths.ts"
+        ],
+        "replaceable": true
+      },
+      {
         "path": "packages/cli/src/commands/taskflow/auto-evidence-mapper.ts",
         "digest": "e2b9c4fa45e01b0df5617b88f5cf66230ded1f87f3753742261cb1b26a394532",
         "origin": "source",
@@ -40140,7 +40170,7 @@
       },
       {
         "path": "packages/cli/src/commands/taskflow/commit-bundle-assembly.ts",
-        "digest": "43e95d135d7e502490933d66cbfdea5b02dbbc8db8811573fe595d2a28fd3961",
+        "digest": "07c32d665f4735abe5a84bb9ff973294d69050bb606cb84e5650d735f081952c",
         "origin": "source",
         "inputPaths": [
           "packages/cli/src/commands/taskflow/commit-bundle-assembly.ts"
@@ -52461,7 +52491,7 @@
       },
       {
         "path": "packages/create-atm/dist/build-identity.json",
-        "digest": "51d07408d97ce25c838e4a52acc480976973d5804e14b11f55dd1331f86fde8f",
+        "digest": "5434f476e19e01d2ff40d7d9e175a0ecafbf0f4ea75a9a0d211c5d95783d5beb",
         "origin": "source",
         "inputPaths": [
           "packages/create-atm/dist/build-identity.json"
@@ -74402,7 +74432,7 @@
         "replaceable": true
       }
     ],
-    "treeDigest": "sha256:331466832975d48e716762a0d3db01f908275085edd69060221e9e88bb7d97e2"
+    "treeDigest": "sha256:6dc1fb64d7ec3ed6203bbf73f7e2a9c713ee848d25e5da4e0067c01503919b4c"
   },
   "runnerSourceSeal": {
     "schemaId": "atm.runnerSourceSeal.v1",
@@ -75006,6 +75036,7 @@
       "packages/cli/src/commands/task-ledger.ts",
       "packages/cli/src/commands/task-view.ts",
       "packages/cli/src/commands/taskflow.ts",
+      "packages/cli/src/commands/taskflow/__tests__/atm-durable-deliverable-close-bundle.spec.ts",
       "packages/cli/src/commands/taskflow/__tests__/auto-evidence-mapper.spec.ts",
       "packages/cli/src/commands/taskflow/__tests__/close-atomic-persistence.spec.ts",
       "packages/cli/src/commands/taskflow/__tests__/close-candidate.spec.ts",
@@ -75045,6 +75076,7 @@
       "packages/cli/src/commands/taskflow/__tests__/taskflow-seal-and-commit.test.ts",
       "packages/cli/src/commands/taskflow/__tests__/write-readiness.spec.ts",
       "packages/cli/src/commands/taskflow/abandon.ts",
+      "packages/cli/src/commands/taskflow/atm-deliverable-paths.ts",
       "packages/cli/src/commands/taskflow/auto-evidence-mapper.ts",
       "packages/cli/src/commands/taskflow/branch-commit-queue-gate.ts",
       "packages/cli/src/commands/taskflow/broker-gate.ts",
@@ -76069,7 +76101,7 @@
       "tsconfig.build.json",
       "tsconfig.json"
     ],
-    "digest": "sha256:8a2c84bbd7df71afed45ef9b7b1a64277ed817fd82eb9ce1fb375f0d5172e7bb"
+    "digest": "sha256:7d3fe25c4e4a271adb451c16c985ccb9d21d3e7807fcebf692178910a5ae6e00"
   },
   "stagingContract": {
     "schemaId": "atm.generatedArtifactStaging.v1",
@@ -78738,6 +78770,7 @@
       "release/atm-root-drop/packages/cli/dist/commands/task-view.js",
       "release/atm-root-drop/packages/cli/dist/commands/taskflow.js",
       "release/atm-root-drop/packages/cli/dist/commands/taskflow/abandon.js",
+      "release/atm-root-drop/packages/cli/dist/commands/taskflow/atm-deliverable-paths.js",
       "release/atm-root-drop/packages/cli/dist/commands/taskflow/auto-evidence-mapper.js",
       "release/atm-root-drop/packages/cli/dist/commands/taskflow/branch-commit-queue-gate.js",
       "release/atm-root-drop/packages/cli/dist/commands/taskflow/broker-gate.js",
@@ -79647,6 +79680,7 @@
       "release/atm-root-drop/packages/cli/src/commands/task-ledger.ts",
       "release/atm-root-drop/packages/cli/src/commands/task-view.ts",
       "release/atm-root-drop/packages/cli/src/commands/taskflow.ts",
+      "release/atm-root-drop/packages/cli/src/commands/taskflow/__tests__/atm-durable-deliverable-close-bundle.spec.ts",
       "release/atm-root-drop/packages/cli/src/commands/taskflow/__tests__/auto-evidence-mapper.spec.ts",
       "release/atm-root-drop/packages/cli/src/commands/taskflow/__tests__/close-atomic-persistence.spec.ts",
       "release/atm-root-drop/packages/cli/src/commands/taskflow/__tests__/close-candidate.spec.ts",
@@ -79686,6 +79720,7 @@
       "release/atm-root-drop/packages/cli/src/commands/taskflow/__tests__/taskflow-seal-and-commit.test.ts",
       "release/atm-root-drop/packages/cli/src/commands/taskflow/__tests__/write-readiness.spec.ts",
       "release/atm-root-drop/packages/cli/src/commands/taskflow/abandon.ts",
+      "release/atm-root-drop/packages/cli/src/commands/taskflow/atm-deliverable-paths.ts",
       "release/atm-root-drop/packages/cli/src/commands/taskflow/auto-evidence-mapper.ts",
       "release/atm-root-drop/packages/cli/src/commands/taskflow/branch-commit-queue-gate.ts",
       "release/atm-root-drop/packages/cli/src/commands/taskflow/broker-gate.ts",
@@ -83517,22 +83552,22 @@
     "contractSurface": "release-manifest.json",
     "rationale": "release/atm-root-drop is generated under the repo ignore boundary; use this list instead of operator memory when staging governed release artifacts."
   },
-  "buildInputsTreeHash": "sha256:7c12e12077e5477e626a24a47f9f04d24f7bccd65c0597e8041650f3f77dfe8e",
-  "sealedSourceCommit": "e0ab73ea9e18cc02ee50fb310de6373dba2da5f5",
-  "buildDecision": "fullRebuild",
-  "buildDecisionReason": "build-script-change",
-  "incrementalPlanDigest": "sha256:04fc35126030318c126a393e863a820731b692b8c005305fc4bfbe1f6c1d8126",
-  "tsBuildCacheDigest": "sha256:f5a59b4fefc6b767f3a2d8dc48cece5c9c1fcfd30c90cd48938e7f3b4591c2d9",
+  "buildInputsTreeHash": "sha256:4766d2b93151fcfc0a0c602b3fbad409e85ed4350b427d37a5744be0dd9c7d94",
+  "sealedSourceCommit": "f5c652e3973669a85291324c8474c18dc19d0f4c",
+  "buildDecision": "incrementalBuild",
+  "buildDecisionReason": "diff planner selected 1 affected package(s)",
+  "incrementalPlanDigest": "sha256:a8ad022478ae9bd4f1d0559fb5c38df672871762a2f5db592017db3a2817ae6c",
+  "tsBuildCacheDigest": "sha256:0503676643781ae273cc9d7c9736155f47e2272ef3c25794c2f7ed3b3a20f9ed",
   "rawTelemetryPolicy": "gitignored-runtime-only",
   "phaseTimingsMs": {
-    "inputHashCalculation": 105,
-    "skipDecision": 102,
-    "worktreeSetup": 711529,
-    "typescriptBuild": 288979,
-    "rootDropReleaseAssembly": 216903,
-    "onefileReleaseAssembly": 233664,
-    "artifactSync": 52272,
+    "inputHashCalculation": 562,
+    "skipDecision": 270,
+    "worktreeSetup": 3105931,
+    "typescriptBuild": 165354,
+    "rootDropReleaseAssembly": 388502,
+    "onefileReleaseAssembly": 155141,
+    "artifactSync": 18270,
     "cleanup": 0,
-    "totalElapsed": 1548110
+    "totalElapsed": 4112468
   }
 }
