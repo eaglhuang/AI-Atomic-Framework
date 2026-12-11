@@ -723,6 +723,7 @@
     "release/atm-root-drop/docs/governance/atm-bug-and-optimization-backlog.items/ATM-BUG-2026-12-11-002.json",
     "release/atm-root-drop/docs/governance/atm-bug-and-optimization-backlog.items/ATM-BUG-2026-12-11-003.json",
     "release/atm-root-drop/docs/governance/atm-bug-and-optimization-backlog.items/ATM-BUG-2026-12-11-004.json",
+    "release/atm-root-drop/docs/governance/atm-bug-and-optimization-backlog.items/ATM-BUG-2026-12-11-005.json",
     "release/atm-root-drop/docs/governance/atm-bug-and-optimization-backlog.md",
     "release/atm-root-drop/docs/governance/atm-incident-learning-candidates/ATM-BUG-2026-10-03-002.json",
     "release/atm-root-drop/docs/governance/atm-test-governance-management-plan.md",
@@ -1325,7 +1326,6 @@
     "release/atm-root-drop/packages/atm-markdown-task-source/dist/index.js",
     "release/atm-root-drop/packages/atm-markdown-task-source/dist/task-card-parser.d.ts",
     "release/atm-root-drop/packages/atm-markdown-task-source/dist/task-card-parser.js",
-    "release/atm-root-drop/packages/atm-markdown-task-source/dist/templates.d.ts",
     "release/atm-root-drop/packages/atm-markdown-task-source/dist/templates.js",
     "release/atm-root-drop/packages/atm-markdown-task-source/package.json",
     "release/atm-root-drop/packages/atm-markdown-task-source/src/index.ts",
@@ -1360,7 +1360,6 @@
     "release/atm-root-drop/packages/cli/dist/_vendor/atm-markdown-task-source/dist/index.js",
     "release/atm-root-drop/packages/cli/dist/_vendor/atm-markdown-task-source/dist/task-card-parser.d.ts",
     "release/atm-root-drop/packages/cli/dist/_vendor/atm-markdown-task-source/dist/task-card-parser.js",
-    "release/atm-root-drop/packages/cli/dist/_vendor/atm-markdown-task-source/dist/templates.d.ts",
     "release/atm-root-drop/packages/cli/dist/_vendor/atm-markdown-task-source/dist/templates.js",
     "release/atm-root-drop/packages/cli/dist/_vendor/atm-markdown-task-source/templates/aao-l2-split-template.md",
     "release/atm-root-drop/packages/cli/dist/_vendor/atm-markdown-task-source/templates/adopter-task-template.md",
@@ -6643,6 +6642,7 @@
     "release/atm-root-drop/tests/cli/integration-final-600.test.ts",
     "release/atm-root-drop/tests/cli/integration-hooks-final-600.test.ts",
     "release/atm-root-drop/tests/cli/integration-install-hint-command.test.ts",
+    "release/atm-root-drop/tests/cli/integration-pre-tool-hook-performance.test.ts",
     "release/atm-root-drop/tests/cli/integration-profile-parity.test.ts",
     "release/atm-root-drop/tests/cli/integration-raw-git-command-guard.test.ts",
     "release/atm-root-drop/tests/cli/integration-reconciliation.test.ts",
@@ -7474,8 +7474,8 @@
   ],
   "copyReport": {
     "schemaId": "atm.rootDropHashCopyReport.v1",
-    "copied": 17,
-    "unchanged": 7422,
+    "copied": 0,
+    "unchanged": 7439,
     "removed": 0
   },
   "buildMode": "full",
@@ -13709,8 +13709,17 @@
         "replaceable": true
       },
       {
+        "path": "docs/governance/atm-bug-and-optimization-backlog.items/ATM-BUG-2026-12-11-005.json",
+        "digest": "67bb16d33e0219561ef7f380d02ad4febb2ef39e1c58342d630a688d14925c36",
+        "origin": "source",
+        "inputPaths": [
+          "docs/governance/atm-bug-and-optimization-backlog.items/ATM-BUG-2026-12-11-005.json"
+        ],
+        "replaceable": true
+      },
+      {
         "path": "docs/governance/atm-bug-and-optimization-backlog.md",
-        "digest": "d9c1182807fc1662437babdf62d563b351a5a2bf567a953d2419ff83773dd551",
+        "digest": "353fe3c0be6ffaa34667df698013ae555bda03e37253499060e18ebecf1933d3",
         "origin": "source",
         "inputPaths": [
           "docs/governance/atm-bug-and-optimization-backlog.md"
@@ -19127,15 +19136,6 @@
         "replaceable": true
       },
       {
-        "path": "packages/atm-markdown-task-source/dist/templates.d.ts",
-        "digest": "4251584896a078f072915d72260c0c45db8df4bd3f7bce265a2b2fa3ddce9dfc",
-        "origin": "source",
-        "inputPaths": [
-          "packages/atm-markdown-task-source/dist/templates.d.ts"
-        ],
-        "replaceable": true
-      },
-      {
         "path": "packages/atm-markdown-task-source/dist/templates.js",
         "digest": "3c858bbcc911661433d448f03410fc436663bdddf02f9f03ef847418df515c17",
         "origin": "source",
@@ -19438,15 +19438,6 @@
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/_vendor/atm-markdown-task-source/dist/task-card-parser.js"
-        ],
-        "replaceable": true
-      },
-      {
-        "path": "packages/cli/dist/_vendor/atm-markdown-task-source/dist/templates.d.ts",
-        "digest": "4251584896a078f072915d72260c0c45db8df4bd3f7bce265a2b2fa3ddce9dfc",
-        "origin": "source",
-        "inputPaths": [
-          "packages/cli/dist/_vendor/atm-markdown-task-source/dist/templates.d.ts"
         ],
         "replaceable": true
       },
@@ -27183,7 +27174,7 @@
       },
       {
         "path": "packages/cli/dist/build-identity.json",
-        "digest": "b20acb6368b4ebf7ea7524ce4f3e3a4e9a0103fae9882f0c85fb402fbda79970",
+        "digest": "d137cc9e295c8c0f62f7cd4dad7f28643750f01bfea3951fcd273043e1a6527d",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/build-identity.json"
@@ -28911,7 +28902,7 @@
       },
       {
         "path": "packages/cli/dist/commands/framework-development/closure-packet-schema/implementation.js",
-        "digest": "023b0d9adec55ee7ae1b806379c7642d765fda6eea1ad2c8a056114ccc8aeb06",
+        "digest": "0003f62c4809239b165bf96ebc28a5ba79b32f631a3492146b8a78ab48fa0b86",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/commands/framework-development/closure-packet-schema/implementation.js"
@@ -29649,7 +29640,7 @@
       },
       {
         "path": "packages/cli/dist/commands/git-worktree-readiness.js",
-        "digest": "ff617842910b8cab6431e5bf317cbae7f3c66b4a13c40d973a22707f0df644e7",
+        "digest": "e4b76fa42faaad1effc4b6521df2f9003422b3a62202d2c453d09974cc52e71a",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/commands/git-worktree-readiness.js"
@@ -30000,7 +29991,7 @@
       },
       {
         "path": "packages/cli/dist/commands/integration-hooks/implementation.js",
-        "digest": "15722cf26df9ae2c651cde10aa5032975efdc4203286ce22fafa67fb958546b7",
+        "digest": "5a6af53ff66a08e53d28b19e4ce2f089317e3d610ed06ee91d023ca0723d4e89",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/commands/integration-hooks/implementation.js"
@@ -30072,7 +30063,7 @@
       },
       {
         "path": "packages/cli/dist/commands/integration/run.js",
-        "digest": "e52d703e89f1edfcd430c69e62bfb9708a02ec195b12884a168cc7b9952377c6",
+        "digest": "c2bd47cb6b7f621eb45d85179f4fd509276c750d30339f017686f5ffc5b3b408",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/commands/integration/run.js"
@@ -33456,7 +33447,7 @@
       },
       {
         "path": "packages/cli/dist/npm-runtime/build-identity.json",
-        "digest": "e17333791b8feb5f5535364d480a7622014980d28de87cc7dc1c7e748fbefd60",
+        "digest": "3684d93047bad1c0686e765e903e42153a58607701e6f8c24a21f4c5b980fa98",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/npm-runtime/build-identity.json"
@@ -34185,7 +34176,7 @@
       },
       {
         "path": "packages/cli/dist/npm-runtime/manifest.json",
-        "digest": "1ae11303e4b79328d2eef508fb1148da931bd8f58369e794471d1597fd9caa33",
+        "digest": "0282ab69717b8f8084c9754e90daaaa9bda526aa389b0848fd6f7fdaa336c281",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/npm-runtime/manifest.json"
@@ -34194,7 +34185,7 @@
       },
       {
         "path": "packages/cli/dist/npm-runtime/runtime.mjs",
-        "digest": "f07547ae3a7a2f10857c16f403c58346130385a5f3896d7979c60cdc2c24d730",
+        "digest": "1bd8f00381f6d53e486a88458303713a68d11e4cc69dc7770c44ad2e68df0ab2",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/npm-runtime/runtime.mjs"
@@ -36606,7 +36597,7 @@
       },
       {
         "path": "packages/cli/src/commands/framework-development/closure-packet-schema/implementation.ts",
-        "digest": "a8b74a1a573706515e631cd230f0ec2428daeb01538b80b7ebdeea97f16c0ce0",
+        "digest": "9ded5421908017be398da9d19768969b4a11b9016779f8b463e0cb11700a4c7d",
         "origin": "source",
         "inputPaths": [
           "packages/cli/src/commands/framework-development/closure-packet-schema/implementation.ts"
@@ -37587,7 +37578,7 @@
       },
       {
         "path": "packages/cli/src/commands/git-worktree-readiness.ts",
-        "digest": "fdeb80e38762d24002ea9d884a6f03b745eaee0f412e8b9f0b8724cf70750046",
+        "digest": "401bec5361c6f3d4568a96d5029f8ec5ad6278f0a540ca7eb0dacb5881a4e794",
         "origin": "source",
         "inputPaths": [
           "packages/cli/src/commands/git-worktree-readiness.ts"
@@ -38019,7 +38010,7 @@
       },
       {
         "path": "packages/cli/src/commands/integration-hooks/implementation.ts",
-        "digest": "e6a897468239c166f9c6b5f4ea4cd2159f99fd3ec5c7440adc507fee92e1989f",
+        "digest": "0a779de6b1d523b205d98f67e29bde21a16c61d09c10fac7ffe8addaea2fd038",
         "origin": "source",
         "inputPaths": [
           "packages/cli/src/commands/integration-hooks/implementation.ts"
@@ -38091,7 +38082,7 @@
       },
       {
         "path": "packages/cli/src/commands/integration/run.ts",
-        "digest": "7ee0a96d8851eae747502449dcf82f8dbd7f2cefdfb194405630fb9be4f8a26e",
+        "digest": "cc2d0a74f63801b1056b7fe43e4bf06d0d9dabaac3c7abbf412d7d598206c727",
         "origin": "source",
         "inputPaths": [
           "packages/cli/src/commands/integration/run.ts"
@@ -52491,7 +52482,7 @@
       },
       {
         "path": "packages/create-atm/dist/build-identity.json",
-        "digest": "5434f476e19e01d2ff40d7d9e175a0ecafbf0f4ea75a9a0d211c5d95783d5beb",
+        "digest": "b2bee3393d7d6a50fa8b81ed69a3f586196d5770439db640115abf80c469ca4e",
         "origin": "source",
         "inputPaths": [
           "packages/create-atm/dist/build-identity.json"
@@ -66980,6 +66971,15 @@
         "replaceable": true
       },
       {
+        "path": "tests/cli/integration-pre-tool-hook-performance.test.ts",
+        "digest": "0172cbf5fe5f1120a356414da0164f15d200c9aea4da533cc1f79e140362e71e",
+        "origin": "source",
+        "inputPaths": [
+          "tests/cli/integration-pre-tool-hook-performance.test.ts"
+        ],
+        "replaceable": true
+      },
+      {
         "path": "tests/cli/integration-profile-parity.test.ts",
         "digest": "5c7d20f359e0dfecd1a1224ee434d0e0fa2e6f0fe486b55ad033dd925f273b0b",
         "origin": "source",
@@ -74432,7 +74432,7 @@
         "replaceable": true
       }
     ],
-    "treeDigest": "sha256:6dc1fb64d7ec3ed6203bbf73f7e2a9c713ee848d25e5da4e0067c01503919b4c"
+    "treeDigest": "sha256:62818f51f367ab4335af32a6290d52e8d9f4031301e94c84fae90a00e54b53ef"
   },
   "runnerSourceSeal": {
     "schemaId": "atm.runnerSourceSeal.v1",
@@ -76101,7 +76101,7 @@
       "tsconfig.build.json",
       "tsconfig.json"
     ],
-    "digest": "sha256:7d3fe25c4e4a271adb451c16c985ccb9d21d3e7807fcebf692178910a5ae6e00"
+    "digest": "sha256:e11e3aa2d03bbd6ae10f03446b6214adcf00e11867ad7a1f857c57c19ef6cb67"
   },
   "stagingContract": {
     "schemaId": "atm.generatedArtifactStaging.v1",
@@ -76798,6 +76798,7 @@
       "release/atm-root-drop/docs/governance/atm-bug-and-optimization-backlog.items/ATM-BUG-2026-12-11-002.json",
       "release/atm-root-drop/docs/governance/atm-bug-and-optimization-backlog.items/ATM-BUG-2026-12-11-003.json",
       "release/atm-root-drop/docs/governance/atm-bug-and-optimization-backlog.items/ATM-BUG-2026-12-11-004.json",
+      "release/atm-root-drop/docs/governance/atm-bug-and-optimization-backlog.items/ATM-BUG-2026-12-11-005.json",
       "release/atm-root-drop/docs/governance/atm-bug-and-optimization-backlog.md",
       "release/atm-root-drop/docs/governance/atm-incident-learning-candidates/ATM-BUG-2026-10-03-002.json",
       "release/atm-root-drop/docs/governance/atm-test-governance-management-plan.md",
@@ -77400,7 +77401,6 @@
       "release/atm-root-drop/packages/atm-markdown-task-source/dist/index.js",
       "release/atm-root-drop/packages/atm-markdown-task-source/dist/task-card-parser.d.ts",
       "release/atm-root-drop/packages/atm-markdown-task-source/dist/task-card-parser.js",
-      "release/atm-root-drop/packages/atm-markdown-task-source/dist/templates.d.ts",
       "release/atm-root-drop/packages/atm-markdown-task-source/dist/templates.js",
       "release/atm-root-drop/packages/atm-markdown-task-source/package.json",
       "release/atm-root-drop/packages/atm-markdown-task-source/src/index.ts",
@@ -77435,7 +77435,6 @@
       "release/atm-root-drop/packages/cli/dist/_vendor/atm-markdown-task-source/dist/index.js",
       "release/atm-root-drop/packages/cli/dist/_vendor/atm-markdown-task-source/dist/task-card-parser.d.ts",
       "release/atm-root-drop/packages/cli/dist/_vendor/atm-markdown-task-source/dist/task-card-parser.js",
-      "release/atm-root-drop/packages/cli/dist/_vendor/atm-markdown-task-source/dist/templates.d.ts",
       "release/atm-root-drop/packages/cli/dist/_vendor/atm-markdown-task-source/dist/templates.js",
       "release/atm-root-drop/packages/cli/dist/_vendor/atm-markdown-task-source/templates/aao-l2-split-template.md",
       "release/atm-root-drop/packages/cli/dist/_vendor/atm-markdown-task-source/templates/adopter-task-template.md",
@@ -82718,6 +82717,7 @@
       "release/atm-root-drop/tests/cli/integration-final-600.test.ts",
       "release/atm-root-drop/tests/cli/integration-hooks-final-600.test.ts",
       "release/atm-root-drop/tests/cli/integration-install-hint-command.test.ts",
+      "release/atm-root-drop/tests/cli/integration-pre-tool-hook-performance.test.ts",
       "release/atm-root-drop/tests/cli/integration-profile-parity.test.ts",
       "release/atm-root-drop/tests/cli/integration-raw-git-command-guard.test.ts",
       "release/atm-root-drop/tests/cli/integration-reconciliation.test.ts",
@@ -83552,22 +83552,22 @@
     "contractSurface": "release-manifest.json",
     "rationale": "release/atm-root-drop is generated under the repo ignore boundary; use this list instead of operator memory when staging governed release artifacts."
   },
-  "buildInputsTreeHash": "sha256:4766d2b93151fcfc0a0c602b3fbad409e85ed4350b427d37a5744be0dd9c7d94",
-  "sealedSourceCommit": "f5c652e3973669a85291324c8474c18dc19d0f4c",
+  "buildInputsTreeHash": "sha256:c22423156341b479e4ae8810eb2e95082f5b712f2fca236139c3a2b0ef44c62b",
+  "sealedSourceCommit": "951ddff18634de8d3db291971d3de49a2e730384",
   "buildDecision": "incrementalBuild",
   "buildDecisionReason": "diff planner selected 1 affected package(s)",
-  "incrementalPlanDigest": "sha256:a8ad022478ae9bd4f1d0559fb5c38df672871762a2f5db592017db3a2817ae6c",
-  "tsBuildCacheDigest": "sha256:0503676643781ae273cc9d7c9736155f47e2272ef3c25794c2f7ed3b3a20f9ed",
+  "incrementalPlanDigest": "sha256:19c1adc6b9e859ff5619fd82f4d9cc6714b14d05ee897a92bbc301e32bc5387f",
+  "tsBuildCacheDigest": "sha256:f59db528bad8b925c9f0d76220a6c17555c949b7c1a8bbefe128927669559170",
   "rawTelemetryPolicy": "gitignored-runtime-only",
   "phaseTimingsMs": {
-    "inputHashCalculation": 562,
-    "skipDecision": 270,
-    "worktreeSetup": 3105931,
-    "typescriptBuild": 165354,
-    "rootDropReleaseAssembly": 388502,
-    "onefileReleaseAssembly": 155141,
-    "artifactSync": 18270,
+    "inputHashCalculation": 171,
+    "skipDecision": 185,
+    "worktreeSetup": 909076,
+    "typescriptBuild": 77505,
+    "rootDropReleaseAssembly": 148268,
+    "onefileReleaseAssembly": 84531,
+    "artifactSync": 15490,
     "cleanup": 0,
-    "totalElapsed": 4112468
+    "totalElapsed": 1272629
   }
 }
