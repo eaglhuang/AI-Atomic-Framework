@@ -1,0 +1,14 @@
+{
+  "schemaId": "atm.governanceBacklogItem.v1",
+  "date": "2026-12-12",
+  "repo": "AI-Atomic-Framework",
+  "type": "Bug",
+  "severity": "Low",
+  "status": "Open",
+  "id": "ATM-BUG-2026-12-12-002",
+  "area": "taskflow close / task card markdown trailing newline",
+  "finding": "After taskflow close, the task card markdown file shows a diff that differs only by a trailing newline at end of file, left over from the close write.",
+  "expectedBehavior": "The close write preserves the original end-of-file newline state. A close that changes only the trailing newline produces no diff on the card file.",
+  "evidenceOrRepro": "Run taskflow close on a task card and inspect git diff on the card markdown; the only change is the final newline.",
+  "followUp": "Locate the card write path in the taskflow close command and normalize the final newline to the original value. Add a test that closes a card and asserts a byte-identical end-of-file."
+}
