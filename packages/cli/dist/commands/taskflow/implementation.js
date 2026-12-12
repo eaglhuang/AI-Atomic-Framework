@@ -22,6 +22,7 @@ import { canResolveHostOpenerPolicy, resolveHostOpenerPolicyDecision } from './h
 import { buildTaskflowClosePreflight, inspectPlanningAuthorityDelivery, preflightBlockersToWriteReadinessBlockers } from './close-preflight.js';
 import { withTaskflowOperatorLane } from '../emergency/context.js';
 import { isRunnerSyncRequired } from '../framework-development.js';
+import { loadRunnerArtifactPolicy, runnerPublicationRequiredByPolicy } from '../../_vendor/core/dist/governance/runner-artifact-policy.js';
 import { inspectRunnerSyncAdmission } from '../framework-development/runner-sync-admission.js';
 import { buildTaskflowCloseWriteReadinessHint, prioritizeSharedHistoricalDeliveryBlockers } from './write-readiness.js';
 import { resolveTaskflowDeclaredFiles } from './task-scope.js';
@@ -466,10 +467,11 @@ async function runTaskflowClosePrepared(parsed, cwd, surface = 'close') {
     const rawHistoricalClosePreflight = buildTaskflowClosePreflight({ cwd, taskId, actorId: actorId || '<actor>', taskDocument, previewCommitBundle, historicalDeliveryRefs, deferForeignStaged, deferGovernanceDirty, waiverOutOfScopeDelivery: waiver.waiverOutOfScopeDelivery, waiverReason: waiver.waiverReason });
     let writeReadinessHint = buildTaskflowCloseWriteReadinessHint({ cwd, taskId, actorId, taskDocument, declaredFiles, closebackPlan, previewCommitBundle,
         historicalDeliveryRefs, deferForeignStaged, waiverOutOfScopeDelivery: waiver.waiverOutOfScopeDelivery, waiverReason: waiver.waiverReason, planningAuthorityDeliveryGate });
-    const runnerGateEvidence = buildTaskflowRunnerGateDecision(uniqueSorted([...declaredFiles, ...previewCommitBundle.targetDeliveryFiles, ...previewCommitBundle.targetGovernanceFiles]));
+    const runnerGateFiles = uniqueSorted([...declaredFiles, ...previewCommitBundle.targetDeliveryFiles, ...previewCommitBundle.targetGovernanceFiles]);
+    const runnerGateEvidence = buildTaskflowRunnerGateDecision(runnerGateFiles);
     const runnerReceiptPublicationClosure = inspectRunnerReceiptPublicationClosure({ cwd, taskId });
     const historicalClosePreflight = applyRunnerReceiptPublicationClosureDirtyException({ taskId, preflight: rawHistoricalClosePreflight, closure: runnerReceiptPublicationClosure });
-    const runnerPublicationRequired = isRunnerSyncRequired(cwd) && runnerGateEvidence.runnerGateDecision === 'required' && runnerReceiptPublicationClosure.status !== 'accepted';
+    const runnerPublicationRequired = isRunnerSyncRequired(cwd) && runnerPublicationRequiredByPolicy(loadRunnerArtifactPolicy(cwd), runnerGateFiles, runnerGateEvidence.runnerGateDecision === 'required') && runnerReceiptPublicationClosure.status !== 'accepted';
     const nonRunnerBlockers = [...writeReadinessHint.blockers, ...preflightBlockersToWriteReadinessBlockers(historicalClosePreflight)];
     let closePublicationQueue = null;
     if (writeRequested && runnerPublicationRequired && nonRunnerBlockers.length === 0) {
