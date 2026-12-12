@@ -42,18 +42,27 @@ jobs:
           node-version: '24'
           cache: npm
 
+      - name: Classify change scope
+        id: lane
+        # Data-driven (docs/governance/ci-lanes.json) and fail-closed: only a pull request whose
+        # every changed file is allow-listed documentation takes the docs lane.
+        run: node --strip-types scripts/ci-classify-lane.ts --event "${{ github.event_name }}" --base "${{ github.event.pull_request.base.sha }}"
+
       - name: Clean install
         run: npm ci
 
       - name: Build
+        if: steps.lane.outputs.lane != 'docs'
         run: npm run build -- --validation-only
 
       # The frozen runner and npm package ship the committed packages/cli/dist,
       # so a source change without a rebuilt dist must fail here.
       - name: Committed CLI dist is fresh
+        if: steps.lane.outputs.lane != 'docs'
         run: npm run validate:cli-dist-freshness
 
       - name: Typecheck
+        if: steps.lane.outputs.lane != 'docs'
         run: npm run typecheck
 
       # A backlog row written straight into the Markdown projection has no item
@@ -62,29 +71,36 @@ jobs:
         run: npm run validate:governance-projections
 
       - name: Lint
+        if: steps.lane.outputs.lane != 'docs'
         run: npx eslint scripts/validate-ci-product-lane.ts tests/cli/ci-product-lane-contract.test.ts
 
       - name: Focused product contract
         run: node --strip-types tests/cli/ci-product-lane-contract.test.ts
 
       - name: CLI test sweep
+        if: steps.lane.outputs.lane != 'docs'
         timeout-minutes: 20
         run: node --strip-types scripts/run-cli-test-sweep.ts
 
       - name: Full test
+        if: steps.lane.outputs.lane != 'docs'
         timeout-minutes: 20
         run: npm test
 
       - name: Package skeleton smoke
+        if: steps.lane.outputs.lane != 'docs'
         run: node --strip-types scripts/validate-package-skeleton.ts
 
       - name: Clean-install packed CLI smoke
+        if: steps.lane.outputs.lane != 'docs'
         run: npm run validate:package-install
 
       - name: Workspace package smoke
+        if: steps.lane.outputs.lane != 'docs'
         run: npm pack --workspaces --dry-run
 
       - name: Clean-install repeat smoke
+        if: steps.lane.outputs.lane != 'docs'
         run: npm ci --ignore-scripts
 
   atm-dogfood:
@@ -105,6 +121,12 @@ jobs:
         with:
           node-version: '24'
           cache: npm
+
+      - name: Classify change scope
+        id: lane
+        # Data-driven (docs/governance/ci-lanes.json) and fail-closed: only a pull request whose
+        # every changed file is allow-listed documentation takes the docs lane.
+        run: node --strip-types scripts/ci-classify-lane.ts --event "${{ github.event_name }}" --base "${{ github.event.pull_request.base.sha }}"
 
       - name: Install dependencies
         run: npm ci
@@ -158,15 +180,19 @@ jobs:
           fi
 
       - name: Typecheck
+        if: steps.lane.outputs.lane != 'docs'
         run: npm run typecheck
 
       - name: Lint
+        if: steps.lane.outputs.lane != 'docs'
         run: npm run lint
 
       - name: Test
+        if: steps.lane.outputs.lane != 'docs'
         run: npm test
 
       - name: Validate Standard
+        if: steps.lane.outputs.lane != 'docs'
         timeout-minutes: 15
         run: npm run validate:standard
 
