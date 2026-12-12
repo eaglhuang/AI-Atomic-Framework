@@ -2626,6 +2626,7 @@
     "release/atm-root-drop/packages/cli/dist/commands/git-governance/implementation/commit-execution.js",
     "release/atm-root-drop/packages/cli/dist/commands/git-governance/implementation/commit-framework-branch.js",
     "release/atm-root-drop/packages/cli/dist/commands/git-governance/implementation/commit-task-scoped-branch.js",
+    "release/atm-root-drop/packages/cli/dist/commands/git-governance/implementation/declared-durable-atm-deliverable.js",
     "release/atm-root-drop/packages/cli/dist/commands/git-governance/implementation/dry-run-purity.js",
     "release/atm-root-drop/packages/cli/dist/commands/git-governance/implementation/framework-commit-claim-guard.js",
     "release/atm-root-drop/packages/cli/dist/commands/git-governance/implementation/framework-hook-identity.js",
@@ -3494,7 +3495,9 @@
     "release/atm-root-drop/packages/cli/src/commands/git-governance/implementation/commit-execution.ts",
     "release/atm-root-drop/packages/cli/src/commands/git-governance/implementation/commit-framework-branch.ts",
     "release/atm-root-drop/packages/cli/src/commands/git-governance/implementation/commit-task-scoped-branch.ts",
+    "release/atm-root-drop/packages/cli/src/commands/git-governance/implementation/declared-durable-atm-deliverable.ts",
     "release/atm-root-drop/packages/cli/src/commands/git-governance/implementation/dry-run-purity.ts",
+    "release/atm-root-drop/packages/cli/src/commands/git-governance/implementation/durable-atm-deliverable-staging.test.ts",
     "release/atm-root-drop/packages/cli/src/commands/git-governance/implementation/framework-commit-claim-guard.ts",
     "release/atm-root-drop/packages/cli/src/commands/git-governance/implementation/framework-hook-identity.test.ts",
     "release/atm-root-drop/packages/cli/src/commands/git-governance/implementation/framework-hook-identity.ts",
@@ -7812,7 +7815,7 @@
   "copyReport": {
     "schemaId": "atm.rootDropHashCopyReport.v1",
     "copied": 0,
-    "unchanged": 7776,
+    "unchanged": 7779,
     "removed": 0
   },
   "buildMode": "full",
@@ -29059,7 +29062,7 @@
       },
       {
         "path": "packages/cli/dist/build-identity.json",
-        "digest": "36b51e42031f7ea915b230bf6304b0545ef3f05e12db1c0afd705661a94b62e5",
+        "digest": "178cf123f4ab4d5fa6e53f097e9a6902ca20ace97a3c36d6a93785689aeb1400",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/build-identity.json"
@@ -31111,7 +31114,7 @@
       },
       {
         "path": "packages/cli/dist/commands/git-governance/implementation/commit-bundle-resolution.js",
-        "digest": "8d333dda4aa9fbb2fc197a10b7f7fd6fb5e176d33054caefdcc3bdbcb5e973f0",
+        "digest": "64971574523980761eb79334244c7e81bb2ddb9b4f2bfd7f0d241b2e76594cf8",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/commands/git-governance/implementation/commit-bundle-resolution.js"
@@ -31169,6 +31172,15 @@
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/commands/git-governance/implementation/commit-task-scoped-branch.js"
+        ],
+        "replaceable": true
+      },
+      {
+        "path": "packages/cli/dist/commands/git-governance/implementation/declared-durable-atm-deliverable.js",
+        "digest": "298e0bbca9e5b078741cc333798e1e650482ed9527f29c4932ca6ece6e5c44b8",
+        "origin": "source",
+        "inputPaths": [
+          "packages/cli/dist/commands/git-governance/implementation/declared-durable-atm-deliverable.js"
         ],
         "replaceable": true
       },
@@ -35332,7 +35344,7 @@
       },
       {
         "path": "packages/cli/dist/npm-runtime/build-identity.json",
-        "digest": "84a3c91120e571fc426513ffb3fbbc3f524a08b159c8a152ebe9839eda8d3828",
+        "digest": "9451d6f168d663c0459b91cd72751e342d1bbdb7615e22c901347b22d91d00d7",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/npm-runtime/build-identity.json"
@@ -36061,7 +36073,7 @@
       },
       {
         "path": "packages/cli/dist/npm-runtime/manifest.json",
-        "digest": "fe6db3c1cec82615635f2bda743c131954370a62941a6ed4c7efdadf90118a00",
+        "digest": "07c5c2a5aa98709fa7524b691bdcf9ab741e84b352d436225a6b3a2ef637c5bd",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/npm-runtime/manifest.json"
@@ -36070,7 +36082,7 @@
       },
       {
         "path": "packages/cli/dist/npm-runtime/runtime.mjs",
-        "digest": "f66399b201eed260278005978df51d055d0524e2709fbb0f269bb86b44d67efe",
+        "digest": "643454574f4b253ddc8124425fe93dc564a8d4ffa71bf098f246e0d6b1c034e2",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/npm-runtime/runtime.mjs"
@@ -38905,7 +38917,7 @@
       },
       {
         "path": "packages/cli/src/commands/git-governance/implementation/commit-bundle-resolution.ts",
-        "digest": "dc59407c942e1ba264bb87888ec776a19162715c4bb809f0e3d2430ad1f8c710",
+        "digest": "4d33497f6700976f55314de27e444b010ff9e49199d7cd28704a1e0027888bfd",
         "origin": "source",
         "inputPaths": [
           "packages/cli/src/commands/git-governance/implementation/commit-bundle-resolution.ts"
@@ -38985,11 +38997,29 @@
         "replaceable": true
       },
       {
+        "path": "packages/cli/src/commands/git-governance/implementation/declared-durable-atm-deliverable.ts",
+        "digest": "61de465d57c61d3878f55f9ab9e83d5fe16af5cff15f60dac0e6b86d527524c4",
+        "origin": "source",
+        "inputPaths": [
+          "packages/cli/src/commands/git-governance/implementation/declared-durable-atm-deliverable.ts"
+        ],
+        "replaceable": true
+      },
+      {
         "path": "packages/cli/src/commands/git-governance/implementation/dry-run-purity.ts",
         "digest": "c4e861ba48a3f7cd4573c3755e15c96827182bbd968489e88b94813f0918a85a",
         "origin": "source",
         "inputPaths": [
           "packages/cli/src/commands/git-governance/implementation/dry-run-purity.ts"
+        ],
+        "replaceable": true
+      },
+      {
+        "path": "packages/cli/src/commands/git-governance/implementation/durable-atm-deliverable-staging.test.ts",
+        "digest": "22c1a27a7b39483cf706b09d5258d3e54f3fc011ec470aa5c98b91bad52d91ed",
+        "origin": "source",
+        "inputPaths": [
+          "packages/cli/src/commands/git-governance/implementation/durable-atm-deliverable-staging.test.ts"
         ],
         "replaceable": true
       },
@@ -55852,7 +55882,7 @@
       },
       {
         "path": "packages/create-atm/dist/build-identity.json",
-        "digest": "90107bdbe83d2001aaee2658bcce6f382b8f4290766774ec88616a89d9168c2d",
+        "digest": "d71f1452e694c24106cc1264033a8da8517dea605e2ed62f48ec7ae3578c273a",
         "origin": "source",
         "inputPaths": [
           "packages/create-atm/dist/build-identity.json"
@@ -77802,7 +77832,7 @@
         "replaceable": true
       }
     ],
-    "treeDigest": "sha256:50dd9e1dfa6284bd4c863a8191be44ed300169e7d438cffc92e42bfe27ff710b"
+    "treeDigest": "sha256:4125993176f9c9103f4cc63ca8b063af911357e5da9df0509fbe6a9a05022f7e"
   },
   "runnerSourceSeal": {
     "schemaId": "atm.runnerSourceSeal.v1",
@@ -78124,7 +78154,9 @@
       "packages/cli/src/commands/git-governance/implementation/commit-execution.ts",
       "packages/cli/src/commands/git-governance/implementation/commit-framework-branch.ts",
       "packages/cli/src/commands/git-governance/implementation/commit-task-scoped-branch.ts",
+      "packages/cli/src/commands/git-governance/implementation/declared-durable-atm-deliverable.ts",
       "packages/cli/src/commands/git-governance/implementation/dry-run-purity.ts",
+      "packages/cli/src/commands/git-governance/implementation/durable-atm-deliverable-staging.test.ts",
       "packages/cli/src/commands/git-governance/implementation/framework-commit-claim-guard.ts",
       "packages/cli/src/commands/git-governance/implementation/framework-hook-identity.test.ts",
       "packages/cli/src/commands/git-governance/implementation/framework-hook-identity.ts",
@@ -79472,7 +79504,7 @@
       "tsconfig.build.json",
       "tsconfig.json"
     ],
-    "digest": "sha256:7b862141a2cb17a11a41d7fd99bf347ca61a4f0f603acdb6bd9455453318893c"
+    "digest": "sha256:d411daa2443fc2a728834ffa2aedb2ed0cd5b35a9791b38a31ead6daefd914f7"
   },
   "stagingContract": {
     "schemaId": "atm.generatedArtifactStaging.v1",
@@ -82072,6 +82104,7 @@
       "release/atm-root-drop/packages/cli/dist/commands/git-governance/implementation/commit-execution.js",
       "release/atm-root-drop/packages/cli/dist/commands/git-governance/implementation/commit-framework-branch.js",
       "release/atm-root-drop/packages/cli/dist/commands/git-governance/implementation/commit-task-scoped-branch.js",
+      "release/atm-root-drop/packages/cli/dist/commands/git-governance/implementation/declared-durable-atm-deliverable.js",
       "release/atm-root-drop/packages/cli/dist/commands/git-governance/implementation/dry-run-purity.js",
       "release/atm-root-drop/packages/cli/dist/commands/git-governance/implementation/framework-commit-claim-guard.js",
       "release/atm-root-drop/packages/cli/dist/commands/git-governance/implementation/framework-hook-identity.js",
@@ -82940,7 +82973,9 @@
       "release/atm-root-drop/packages/cli/src/commands/git-governance/implementation/commit-execution.ts",
       "release/atm-root-drop/packages/cli/src/commands/git-governance/implementation/commit-framework-branch.ts",
       "release/atm-root-drop/packages/cli/src/commands/git-governance/implementation/commit-task-scoped-branch.ts",
+      "release/atm-root-drop/packages/cli/src/commands/git-governance/implementation/declared-durable-atm-deliverable.ts",
       "release/atm-root-drop/packages/cli/src/commands/git-governance/implementation/dry-run-purity.ts",
+      "release/atm-root-drop/packages/cli/src/commands/git-governance/implementation/durable-atm-deliverable-staging.test.ts",
       "release/atm-root-drop/packages/cli/src/commands/git-governance/implementation/framework-commit-claim-guard.ts",
       "release/atm-root-drop/packages/cli/src/commands/git-governance/implementation/framework-hook-identity.test.ts",
       "release/atm-root-drop/packages/cli/src/commands/git-governance/implementation/framework-hook-identity.ts",
@@ -87260,22 +87295,22 @@
     "contractSurface": "release-manifest.json",
     "rationale": "release/atm-root-drop is generated under the repo ignore boundary; use this list instead of operator memory when staging governed release artifacts."
   },
-  "buildInputsTreeHash": "sha256:82dbcb3f1471f2868c1a5c75ca01ef186aab9a7140c30674d6971c6a660fec23",
-  "sealedSourceCommit": "869fef7edcebbed22e695ed4fea56fe07b717df2",
+  "buildInputsTreeHash": "sha256:ad049c218d0ebf3d0e030cadc78bf24e9d0cc457de42f8bc197712e575beaab1",
+  "sealedSourceCommit": "15e70b2197b8aa769c8b51a0ff01626f1f54ec2b",
   "buildDecision": "incrementalBuild",
   "buildDecisionReason": "diff planner selected 1 affected package(s)",
-  "incrementalPlanDigest": "sha256:aabeeb5b6c5fad566803545348e681e7fc97e2cb346b73de9edcdb9af6e2311f",
-  "tsBuildCacheDigest": "sha256:2e35ef9a63dac5ee0612141235a6c6a1709740a6c24b794edaa6b1e9d8e48c3c",
+  "incrementalPlanDigest": "sha256:ddba81bcaa18e8ecdaa6827671e651660cb13fc4933286a62e8e262074a2bb79",
+  "tsBuildCacheDigest": "sha256:a42c6aa721b0fb877ce62714827db308a761b438c8e56886d9c4cf8a8852f348",
   "rawTelemetryPolicy": "gitignored-runtime-only",
   "phaseTimingsMs": {
-    "inputHashCalculation": 267,
-    "skipDecision": 500,
-    "worktreeSetup": 914979,
-    "typescriptBuild": 88166,
-    "rootDropReleaseAssembly": 63024,
-    "onefileReleaseAssembly": 51790,
-    "artifactSync": 26520,
+    "inputHashCalculation": 78,
+    "skipDecision": 105,
+    "worktreeSetup": 418481,
+    "typescriptBuild": 50488,
+    "rootDropReleaseAssembly": 67965,
+    "onefileReleaseAssembly": 63612,
+    "artifactSync": 16452,
     "cleanup": 0,
-    "totalElapsed": 1235251
+    "totalElapsed": 640814
   }
 }
