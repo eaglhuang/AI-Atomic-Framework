@@ -1,16 +1,40 @@
 // Fails when the committed packages/cli/dist differs from a fresh sealed-runner package build of the same commit.
-// Usage: node --strip-types scripts/validate-cli-dist-freshness.ts [--ref <commit>]
+// Usage: node --strip-types scripts/validate-cli-dist-freshness.ts [--ref <commit>] [--base <commit>] [--release]
+// Mode comes from docs/governance/runner-artifact-policy.json (strict when missing/invalid). Non-strict modes only apply
+// to PR context (--base given, no --release); everything else runs the full strict check.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { treeFiles } from './release-artifact-manifest.ts';
+import { classifyRunnerPath, decideFreshnessAction, loadRunnerArtifactPolicy } from './lib/runner-artifact-policy.ts';
 
 const repo = process.cwd();
 const DIST = 'packages/cli/dist';
 const run = (cwd: string, cmd: string, args: string[]) => execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 64 << 20 });
 const refIndex = process.argv.indexOf('--ref');
 const sha = run(repo, 'git', ['rev-parse', '--verify', `${refIndex > 0 ? process.argv[refIndex + 1] : 'HEAD'}^{commit}`]).trim();
+const baseIndex = process.argv.indexOf('--base');
+const policy = loadRunnerArtifactPolicy(repo);
+let changedArtifactPaths: string[] | null = null;
+if (baseIndex > 0 && policy.mode !== 'strict') {
+  try {
+    const base = run(repo, 'git', ['rev-parse', '--verify', `${process.argv[baseIndex + 1]}^{commit}`]).trim();
+    changedArtifactPaths = run(repo, 'git', ['diff', '--name-only', `${base}...${sha}`]).split('\n').filter(Boolean)
+      .filter((file) => classifyRunnerPath(policy, file) === 'artifact');
+  } catch { changedArtifactPaths = null; }
+}
+const action = decideFreshnessAction({ mode: policy.mode, releaseContext: process.argv.includes('--release'), changedArtifactPaths });
+if (policy.fallbackReason) console.error(`runner-artifact-policy: using strict (${policy.fallbackReason})`);
+if (action === 'skip-artifacts-unchanged') {
+  console.log(`${DIST} freshness skipped: policy mode ${policy.mode}, this change touches no runner artifacts.`);
+  process.exit(0);
+}
+if (action === 'fail-artifact-change') {
+  console.error(`Policy mode source-only: runner artifacts may only change in a release-sync commit (${changedArtifactPaths!.length} artifact paths changed).`);
+  for (const file of changedArtifactPaths!.slice(0, 40)) console.error(`  ${file}`);
+  process.exit(1);
+}
 const worktree = path.join(repo, '.atm-temp', 'cli-dist-freshness', `${process.pid}-${sha.slice(0, 12)}`);
 // Declarations follow the local tsc incremental cache, and identity fields change with every commit,
 // so neither says whether the runtime in dist matches its sources.
