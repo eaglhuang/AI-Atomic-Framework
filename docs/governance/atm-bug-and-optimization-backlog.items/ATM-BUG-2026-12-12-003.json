@@ -4,7 +4,7 @@
   "repo": "AI-Atomic-Framework",
   "type": "Bug",
   "severity": "Medium",
-  "status": "Open",
+  "status": "Fix in review (PR #506)",
   "id": "ATM-BUG-2026-12-12-003",
   "area": "git commit --auto-stage / .atm/runtime/pinned-runner.json omitted",
   "finding": "git commit --auto-stage does not stage the modified .atm/runtime/pinned-runner.json. The candidate set is resolved in task-scope-staging.ts, which filters out this runtime path, so the file has to be added by hand before the governed commit accepts it.",
