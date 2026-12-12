@@ -19,10 +19,10 @@ import {
 import { buildFrameworkTempClaimCommand, createFrameworkModeStatus, detectFrameworkRepoIdentity, isAtmCriticalNonDocSurface } from '../framework-development.ts';
 import { isPlanningMirrorPath, isTaskDirectionPathCandidate, readActiveTaskDirectionLocks } from '../task-direction.ts';
 import { extractPathLikeStringsFromPrompt, isPathAllowedByScope, isQuickfixPrompt, readActiveQuickfixLock } from '../work-channels.ts';
-import { hookContractVersion, hookMarker, hookProvider, inspectGitHooks, installGitHooks } from '../hook.ts';
+import { hookContractVersion, hookMarker, hookProvider, inspectGitHooks, installGitHooks } from '../hook/git-hooks-installer.ts';
 import { evaluateTaskWorkAdmissionGate } from '../git-governance/work-admission-check.ts';
 import { evaluateTeamPreToolGate } from '../team-runtime-gates.ts';
-import { resolvePromptScopedTaskContext } from '../next.ts';
+import { resolvePromptScopedTaskContext } from '../next/route-resolution/intent.ts';
 import { CliError, makeResult, message, relativePathFrom } from '../shared.ts';
 export type HookIntegrationId = 'copilot' | 'claude-code' | 'cursor' | 'gemini' | 'codex' | 'antigravity';
 export type IntegrationHookAction = 'pre-agent' | 'pre-tool';

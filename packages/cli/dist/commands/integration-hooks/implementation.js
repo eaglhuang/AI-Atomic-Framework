@@ -15,10 +15,10 @@ import { ATM_ONLY_EXECUTION_ROUTE_NOTICE, describeRestrictedExecutionAdapterCapa
 import { buildFrameworkTempClaimCommand, createFrameworkModeStatus, detectFrameworkRepoIdentity, isAtmCriticalNonDocSurface } from '../framework-development.js';
 import { isPlanningMirrorPath, isTaskDirectionPathCandidate, readActiveTaskDirectionLocks } from '../task-direction.js';
 import { extractPathLikeStringsFromPrompt, isPathAllowedByScope, isQuickfixPrompt, readActiveQuickfixLock } from '../work-channels.js';
-import { hookContractVersion, hookMarker, hookProvider, inspectGitHooks, installGitHooks } from '../hook.js';
+import { hookContractVersion, hookMarker, hookProvider, inspectGitHooks, installGitHooks } from '../hook/git-hooks-installer.js';
 import { evaluateTaskWorkAdmissionGate } from '../git-governance/work-admission-check.js';
 import { evaluateTeamPreToolGate } from '../team-runtime-gates.js';
-import { resolvePromptScopedTaskContext } from '../next.js';
+import { resolvePromptScopedTaskContext } from '../next/route-resolution/intent.js';
 import { CliError, makeResult, message } from '../shared.js';
 const adapterHookEvents = { copilot: ['sessionStart', 'userPromptSubmitted', 'preToolUse'], 'claude-code': ['UserPromptSubmit', 'PreToolUse', 'Stop'], cursor: [], gemini: [], codex: [], antigravity: [] };
 /** Poll window for piped hook stdin when data may arrive shortly after process start. */

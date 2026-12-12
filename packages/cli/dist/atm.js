@@ -12,147 +12,84 @@ import { attachClaimShareTouch, touchClaimShareForCommand } from './commands/sha
 import { applyOutputProjectionFlagsFromArgv, CliError, enrichCommandResult, makeHelpResult, makeResult, message, readFrameworkVersion, writeResult } from './commands/shared.js';
 import { checkStartupKnownBadVersion, isKnownBadReadOnlyCommand } from './startup-known-bad.js';
 import { checkStartupIntegrity, resolveBundledIntegrityRoot } from './startup-integrity.js';
-import { runIdentity } from './commands/identity.js';
-import { runBroker } from './commands/broker.js';
-import { runRoute } from './commands/route.js';
 import { inspectRunnerSourceDrift } from './commands/framework-development/closure-packet-schema.js';
 import { describeRunnerMode } from './commands/next/runner-mode.js';
-import { runAtomize } from './commands/atomize.js';
-import { runATMChart } from './commands/atm-chart.js';
-import { runBaseline } from './commands/baseline.js';
-import { runBatch } from './commands/batch.js';
-import { runBootstrap } from './commands/bootstrap-entry.js';
-import { runSetup } from './commands/setup.js';
-import { runBudget } from './commands/budget.js';
-import { runCandidates } from './commands/candidates.js';
-import { runCreate } from './commands/create.js';
-import { runCreateMap } from './commands/create-map.js';
-import { runDoctor } from './commands/doctor.js';
-import { runEmergency } from './commands/emergency.js';
-import { runExplain } from './commands/explain.js';
-import { runExperience } from './commands/experience.js';
-import { runEvidence } from './commands/evidence.js';
-import { runFrameworkMode } from './commands/framework-development.js';
-import { runAtmGit } from './commands/git-governance.js';
-import { runGuard } from './commands/guard.js';
-import { runGitHooks, runHook } from './commands/hook.js';
-import { runGuide } from './commands/guide.js';
-import { runHandoff } from './commands/handoff.js';
-import { runInit } from './commands/init.js';
-import { runInternalRelease } from './commands/internal-release.js';
-import { runCharter } from './commands/charter.js';
-import { runIntegration } from './commands/integration.js';
-import { runLane } from './commands/lane.js';
-import { runLock } from './commands/lock.js';
-import { runNext } from './commands/next.js';
-import { runOrient } from './commands/orient.js';
-import { runPlan } from './commands/plan.js';
-import { runPolice } from './commands/police.js';
-import { runQuickfix } from './commands/quickfix.js';
-import { runResidue } from './commands/residue.js';
-import { runSelfHostAlphaAsync } from './commands/self-host-alpha.js';
-import { runSpec } from './commands/spec.js';
-import { runStart } from './commands/start.js';
-import { runStatus } from './commands/status.js';
-import { runTasks } from './commands/tasks.js';
-import { runUpgrade } from './commands/upgrade.js';
-import { runTelemetry } from './commands/telemetry.js';
-import { runTeam } from './commands/team.js';
-import { runTestAsync } from './commands/test.js';
-import { runValidate } from './commands/validate.js';
-import { runVerify } from './commands/verify.js';
-import { runWelcome } from './commands/welcome.js';
-import { runRegistry } from './commands/registry.js';
-import { runRegistryDiff } from './commands/registry-diff.js';
-import { runReplacementLane } from './commands/replacement-lane.js';
-import { runRollback } from './commands/rollback.js';
-import { runReview } from './commands/review.js';
-import { runReviewAdvisory } from './commands/review-advisory.js';
-import { runMigrate } from './commands/migrate.js';
-import { runAgentPack } from './commands/agent-pack.js';
-import { runActor } from './commands/actor.js';
-import { runAtomRef } from './commands/atom-ref.js';
-import { runAtomCapsule } from './commands/atom-capsule.js';
-import { runMapCapsule } from './commands/map-capsule.js';
-import { runRescue } from './commands/rescue.js';
-import { runDaemon } from './commands/daemon.js';
-import { runCache } from './commands/cache.js';
-import { runCleanup } from './commands/cleanup/index.js';
-import { runHealthReport } from './commands/health-report.js';
-import { runTaskflow } from './commands/taskflow.js';
-import { runTaskView } from './commands/task-view.js';
-import { runWriteTicket } from './commands/write-ticket.js';
 import { applyProjectRootRedirect } from './commands/shared/project-root.js';
+// Command modules load on first use so a hook or other short command does not
+// pay module-load cost for the whole command surface.
+function lazyRunner(load, exportName) {
+    return async (argv) => (await load())[exportName](argv);
+}
 export const cliCommandRunners = {
-    atomize: runAtomize,
-    'atm-chart': runATMChart,
-    baseline: runBaseline,
-    batch: runBatch,
-    bootstrap: runBootstrap,
-    setup: runSetup,
-    budget: runBudget,
-    candidates: runCandidates,
-    create: runCreate,
-    'create-map': runCreateMap,
-    doctor: runDoctor,
-    emergency: runEmergency,
-    explain: runExplain,
-    experience: runExperience,
-    evidence: runEvidence,
-    'framework-mode': runFrameworkMode,
-    git: runAtmGit,
-    guard: runGuard,
-    hook: runHook,
-    guide: runGuide,
-    handoff: runHandoff,
-    init: runInit,
-    'internal-release': runInternalRelease,
-    charter: runCharter,
-    'git-hooks': runGitHooks,
-    integration: runIntegration,
-    lane: runLane,
-    lock: runLock,
-    next: runNext,
-    orient: runOrient,
-    plan: runPlan,
-    police: runPolice,
-    quickfix: runQuickfix,
-    residue: runResidue,
-    'self-host-alpha': runSelfHostAlphaAsync,
-    spec: runSpec,
-    start: runStart,
-    status: runStatus,
-    tasks: runTasks,
-    upgrade: runUpgrade,
-    telemetry: runTelemetry,
-    team: runTeam,
-    test: runTestAsync,
-    validate: runValidate,
-    verify: runVerify,
-    welcome: runWelcome,
-    registry: runRegistry,
-    'registry-diff': runRegistryDiff,
-    'replacement-lane': runReplacementLane,
-    rollback: runRollback,
-    review: runReview,
-    'review-advisory': runReviewAdvisory,
-    migrate: runMigrate,
-    'agent-pack': runAgentPack,
-    actor: runActor,
-    'atom-ref': runAtomRef,
-    'atom-capsule': runAtomCapsule,
-    'map-capsule': runMapCapsule,
-    rescue: runRescue,
-    daemon: runDaemon,
-    cache: runCache,
-    cleanup: runCleanup,
-    'health-report': runHealthReport,
-    identity: runIdentity,
-    taskflow: runTaskflow,
-    'task-view': runTaskView,
-    broker: runBroker,
-    route: runRoute,
-    'write-ticket': runWriteTicket
+    atomize: lazyRunner(() => import('./commands/atomize.js'), 'runAtomize'),
+    'atm-chart': lazyRunner(() => import('./commands/atm-chart.js'), 'runATMChart'),
+    baseline: lazyRunner(() => import('./commands/baseline.js'), 'runBaseline'),
+    batch: lazyRunner(() => import('./commands/batch.js'), 'runBatch'),
+    bootstrap: lazyRunner(() => import('./commands/bootstrap-entry.js'), 'runBootstrap'),
+    setup: lazyRunner(() => import('./commands/setup.js'), 'runSetup'),
+    budget: lazyRunner(() => import('./commands/budget.js'), 'runBudget'),
+    candidates: lazyRunner(() => import('./commands/candidates.js'), 'runCandidates'),
+    create: lazyRunner(() => import('./commands/create.js'), 'runCreate'),
+    'create-map': lazyRunner(() => import('./commands/create-map.js'), 'runCreateMap'),
+    doctor: lazyRunner(() => import('./commands/doctor.js'), 'runDoctor'),
+    emergency: lazyRunner(() => import('./commands/emergency.js'), 'runEmergency'),
+    explain: lazyRunner(() => import('./commands/explain.js'), 'runExplain'),
+    experience: lazyRunner(() => import('./commands/experience.js'), 'runExperience'),
+    evidence: lazyRunner(() => import('./commands/evidence.js'), 'runEvidence'),
+    'framework-mode': lazyRunner(() => import('./commands/framework-development.js'), 'runFrameworkMode'),
+    git: lazyRunner(() => import('./commands/git-governance.js'), 'runAtmGit'),
+    guard: lazyRunner(() => import('./commands/guard.js'), 'runGuard'),
+    hook: lazyRunner(() => import('./commands/hook.js'), 'runHook'),
+    guide: lazyRunner(() => import('./commands/guide.js'), 'runGuide'),
+    handoff: lazyRunner(() => import('./commands/handoff.js'), 'runHandoff'),
+    init: lazyRunner(() => import('./commands/init.js'), 'runInit'),
+    'internal-release': lazyRunner(() => import('./commands/internal-release.js'), 'runInternalRelease'),
+    charter: lazyRunner(() => import('./commands/charter.js'), 'runCharter'),
+    'git-hooks': lazyRunner(() => import('./commands/hook.js'), 'runGitHooks'),
+    integration: lazyRunner(() => import('./commands/integration.js'), 'runIntegration'),
+    lane: lazyRunner(() => import('./commands/lane.js'), 'runLane'),
+    lock: lazyRunner(() => import('./commands/lock.js'), 'runLock'),
+    next: lazyRunner(() => import('./commands/next.js'), 'runNext'),
+    orient: lazyRunner(() => import('./commands/orient.js'), 'runOrient'),
+    plan: lazyRunner(() => import('./commands/plan.js'), 'runPlan'),
+    police: lazyRunner(() => import('./commands/police.js'), 'runPolice'),
+    quickfix: lazyRunner(() => import('./commands/quickfix.js'), 'runQuickfix'),
+    residue: lazyRunner(() => import('./commands/residue.js'), 'runResidue'),
+    'self-host-alpha': lazyRunner(() => import('./commands/self-host-alpha.js'), 'runSelfHostAlphaAsync'),
+    spec: lazyRunner(() => import('./commands/spec.js'), 'runSpec'),
+    start: lazyRunner(() => import('./commands/start.js'), 'runStart'),
+    status: lazyRunner(() => import('./commands/status.js'), 'runStatus'),
+    tasks: lazyRunner(() => import('./commands/tasks.js'), 'runTasks'),
+    upgrade: lazyRunner(() => import('./commands/upgrade.js'), 'runUpgrade'),
+    telemetry: lazyRunner(() => import('./commands/telemetry.js'), 'runTelemetry'),
+    team: lazyRunner(() => import('./commands/team.js'), 'runTeam'),
+    test: lazyRunner(() => import('./commands/test.js'), 'runTestAsync'),
+    validate: lazyRunner(() => import('./commands/validate.js'), 'runValidate'),
+    verify: lazyRunner(() => import('./commands/verify.js'), 'runVerify'),
+    welcome: lazyRunner(() => import('./commands/welcome.js'), 'runWelcome'),
+    registry: lazyRunner(() => import('./commands/registry.js'), 'runRegistry'),
+    'registry-diff': lazyRunner(() => import('./commands/registry-diff.js'), 'runRegistryDiff'),
+    'replacement-lane': lazyRunner(() => import('./commands/replacement-lane.js'), 'runReplacementLane'),
+    rollback: lazyRunner(() => import('./commands/rollback.js'), 'runRollback'),
+    review: lazyRunner(() => import('./commands/review.js'), 'runReview'),
+    'review-advisory': lazyRunner(() => import('./commands/review-advisory.js'), 'runReviewAdvisory'),
+    migrate: lazyRunner(() => import('./commands/migrate.js'), 'runMigrate'),
+    'agent-pack': lazyRunner(() => import('./commands/agent-pack.js'), 'runAgentPack'),
+    actor: lazyRunner(() => import('./commands/actor.js'), 'runActor'),
+    'atom-ref': lazyRunner(() => import('./commands/atom-ref.js'), 'runAtomRef'),
+    'atom-capsule': lazyRunner(() => import('./commands/atom-capsule.js'), 'runAtomCapsule'),
+    'map-capsule': lazyRunner(() => import('./commands/map-capsule.js'), 'runMapCapsule'),
+    rescue: lazyRunner(() => import('./commands/rescue.js'), 'runRescue'),
+    daemon: lazyRunner(() => import('./commands/daemon.js'), 'runDaemon'),
+    cache: lazyRunner(() => import('./commands/cache.js'), 'runCache'),
+    cleanup: lazyRunner(() => import('./commands/cleanup/index.js'), 'runCleanup'),
+    'health-report': lazyRunner(() => import('./commands/health-report.js'), 'runHealthReport'),
+    identity: lazyRunner(() => import('./commands/identity.js'), 'runIdentity'),
+    taskflow: lazyRunner(() => import('./commands/taskflow.js'), 'runTaskflow'),
+    'task-view': lazyRunner(() => import('./commands/task-view.js'), 'runTaskView'),
+    broker: lazyRunner(() => import('./commands/broker.js'), 'runBroker'),
+    route: lazyRunner(() => import('./commands/route.js'), 'runRoute'),
+    'write-ticket': lazyRunner(() => import('./commands/write-ticket.js'), 'runWriteTicket')
 };
 export async function runCli(argv = process.argv.slice(2), io = { stdout: process.stdout, stderr: process.stderr }) {
     argv = applyLaneSessionFlagFromArgv(argv);
