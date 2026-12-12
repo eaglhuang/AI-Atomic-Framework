@@ -96,9 +96,11 @@ export async function completeTaskClaimWithWorkAdmission(input) {
     }
     catch (error) {
         if (errorCode(error) === 'ATM_LOCK_CONFLICT') {
-            throw new CliError('ATM_LOCK_CONFLICT', `Task ${input.taskId} has an active conflicting lock.`, {
+            const conflictDetails = errorDetails(error);
+            const expired = conflictDetails.leaseState === 'expired';
+            throw new CliError('ATM_LOCK_CONFLICT', expired ? `Task ${input.taskId} has an expired (unreleased) lock; release or repair it before claiming.` : `Task ${input.taskId} has an active conflicting lock.`, {
                 exitCode: 1,
-                details: errorDetails(error)
+                details: conflictDetails
             });
         }
         throw error;
