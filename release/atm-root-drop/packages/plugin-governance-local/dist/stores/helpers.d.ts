@@ -51,7 +51,22 @@ export declare function evaluateContextBudget(policy: ContextBudgetPolicy, input
 export declare function createContextBudgetSummary(policy: ContextBudgetPolicy, input: ContextBudgetEvaluationInput, evaluation: Pick<ContextBudgetEvaluationResult, 'decision' | 'estimatedTokens' | 'inlineArtifacts' | 'reason'>): string;
 export declare function renderContextSummaryMarkdown(summary: ContextSummaryRecord): string;
 export declare function isReleasedLockRecord(value: Record<string, unknown>): boolean;
-export declare function createLockConflictError(workItemId: string, existing: Record<string, unknown> | null): Error;
+export type LockLeaseState = 'live' | 'expired' | 'unknown';
+/**
+ * Single shared predicate for lock lease expiry (INV-ATM-009): a lock whose
+ * heartbeatAt + ttlSeconds is in the past is expired.  Records without a
+ * parseable lease are 'unknown' and stay conservatively occupying.
+ */
+export declare function classifyLockLease(existing: Record<string, unknown> | null, nowMs: number): {
+    state: LockLeaseState;
+    expiredAt: null;
+    expiredForSeconds: null;
+} | {
+    state: LockLeaseState;
+    expiredAt: string;
+    expiredForSeconds: number;
+};
+export declare function createLockConflictError(workItemId: string, existing: Record<string, unknown> | null, nowMs?: number): Error;
 export declare function extractFsErrorCode(error: unknown): string | null;
 export declare function sanitizeBudgetFileId(budgetId: string): string;
 export declare function materializeEvidenceVersionMetadata(evidence: EvidenceRecord, wrapper: Record<string, unknown> | null): EvidenceRecord;
