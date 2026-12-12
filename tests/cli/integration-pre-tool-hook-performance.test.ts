@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -146,6 +146,52 @@ process.stdout.write(JSON.stringify({ commonDirCalls: gitCalls.filter((entry) =>
   console.log('ok task audit resolves the git common dir once for 5 target-repo tasks');
 }
 
+// Cold start: the hook must not pay module-load cost for the whole command
+// surface. The bound is a ratio against the module graph measured in the same
+// run (never a fixed count or wall-clock), overridable through
+// ATM_HOOK_COLD_START_MAX_MODULE_RATIO. Measured when introduced: 344 of 1058.
+const atmEntryModule = pathToFileURL(path.join(repoRoot, 'packages/cli/src/atm.ts')).href;
+const moduleCountPrelude = `
+import { registerHooks } from 'node:module';
+const loaded = new Set();
+registerHooks({ load(url, context, nextLoad) { loaded.add(url); return nextLoad(url, context); } });
+`;
+
+function runModuleCountProbe(body: string, payload?: unknown): { readonly count: number; readonly loaded: readonly string[] } {
+  const script = `${moduleCountPrelude}${body}
+process.stdout.write('\\n' + JSON.stringify({ count: loaded.size, loaded: [...loaded] }) + '\\n');`;
+  const child = spawnSync(process.execPath, ['--strip-types', '--no-warnings', '--input-type=module', '-e', script], {
+    cwd: repoRoot,
+    input: payload === undefined ? undefined : JSON.stringify(payload),
+    encoding: 'utf8',
+    env: { ...process.env, ATM_HOOK_NO_STDIN: '' },
+    timeout: 180_000,
+    maxBuffer: 64 * 1024 * 1024
+  });
+  assert.equal(child.status, 0, child.stderr || child.stdout);
+  // The hook itself prints its JSON result, so the probe report is the last line.
+  return JSON.parse(child.stdout.trimEnd().split(/\r?\n/).pop() ?? '');
+}
+
+function testHookDoesNotLoadWholeCommandSurface(root: string) {
+  const hook = runModuleCountProbe(`
+const { runCli } = await import(${JSON.stringify(atmEntryModule)});
+await runCli(['integration', 'hook', 'pre-tool', '--editor', 'claude-code', '--cwd', ${JSON.stringify(root)}, '--json']);`,
+  { tool_name: 'Read', tool_input: { file_path: path.join(root, 'README.md') } });
+  const entrySource = readFileSync(path.join(repoRoot, 'packages/cli/src/atm.ts'), 'utf8');
+  const lazyCommandModules = [...entrySource.matchAll(/import\('(\.\/commands\/[^']+)'\)/g)].map((entry) => entry[1]);
+  assert.ok(lazyCommandModules.length > 30, 'command runners must stay lazily loaded in atm.ts');
+  const surface = runModuleCountProbe(`
+await Promise.all(${JSON.stringify(lazyCommandModules)}.map((entry) => import(new URL(entry, ${JSON.stringify(atmEntryModule)}).href)));`);
+  const maxRatio = Number(process.env.ATM_HOOK_COLD_START_MAX_MODULE_RATIO ?? 0.5);
+  const ratio = hook.count / surface.count;
+  assert.ok(ratio <= maxRatio, `hook path loaded ${hook.count} of ${surface.count} modules (${ratio.toFixed(2)} > ${maxRatio}); keep command modules lazy`);
+  for (const heavy of ['/commands/tasks.ts', '/commands/taskflow.ts', '/commands/team.ts', '/commands/broker.ts', '/commands/hook.ts']) {
+    assert.ok(!hook.loaded.some((url) => url.endsWith(heavy)), `hook path must not load ${heavy}`);
+  }
+  console.log(`ok hook cold start loads ${hook.count} of ${surface.count} command-surface modules (${ratio.toFixed(2)})`);
+}
+
 const root = createFixtureRepo();
 try {
   testReadOnlyToolSkipsRepositoryInspection(root);
@@ -156,6 +202,7 @@ try {
   testGitCommitStillReadsDirtyWorktree(root);
   testIdleOpenStdinIsBounded(root);
   testAuditResolvesCommonDirOnce(root);
+  testHookDoesNotLoadWholeCommandSurface(root);
 } finally {
   rmSync(root, { recursive: true, force: true });
 }

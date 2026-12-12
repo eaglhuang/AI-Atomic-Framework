@@ -12,150 +12,88 @@ import { attachClaimShareTouch, touchClaimShareForCommand } from './commands/sha
 import { applyOutputProjectionFlagsFromArgv, CliError, enrichCommandResult, makeHelpResult, makeResult, message, readFrameworkVersion, writeResult, type CommandResult } from './commands/shared.ts';
 import { checkStartupKnownBadVersion, isKnownBadReadOnlyCommand } from './startup-known-bad.ts';
 import { checkStartupIntegrity, resolveBundledIntegrityRoot } from './startup-integrity.ts';
-import { runIdentity } from './commands/identity.ts';
-import { runBroker } from './commands/broker.ts';
-import { runRoute } from './commands/route.ts';
 import { inspectRunnerSourceDrift } from './commands/framework-development/closure-packet-schema.ts';
 import { describeRunnerMode } from './commands/next/runner-mode.ts';
 
-import { runAtomize } from './commands/atomize.ts';
-import { runATMChart } from './commands/atm-chart.ts';
-import { runBaseline } from './commands/baseline.ts';
-import { runBatch } from './commands/batch.ts';
-import { runBootstrap } from './commands/bootstrap-entry.ts';
-import { runSetup } from './commands/setup.ts';
-import { runBudget } from './commands/budget.ts';
-import { runCandidates } from './commands/candidates.ts';
-import { runCreate } from './commands/create.ts';
-import { runCreateMap } from './commands/create-map.ts';
-import { runDoctor } from './commands/doctor.ts';
-import { runEmergency } from './commands/emergency.ts';
-import { runExplain } from './commands/explain.ts';
-import { runExperience } from './commands/experience.ts';
-import { runEvidence } from './commands/evidence.ts';
-import { runFrameworkMode } from './commands/framework-development.ts';
-import { runAtmGit } from './commands/git-governance.ts';
-import { runGuard } from './commands/guard.ts';
-import { runGitHooks, runHook } from './commands/hook.ts';
-import { runGuide } from './commands/guide.ts';
-import { runHandoff } from './commands/handoff.ts';
-import { runInit } from './commands/init.ts';
-import { runInternalRelease } from './commands/internal-release.ts';
-import { runCharter } from './commands/charter.ts';
-import { runIntegration } from './commands/integration.ts';
-import { runLane } from './commands/lane.ts';
-import { runLock } from './commands/lock.ts';
-import { runNext } from './commands/next.ts';
-import { runOrient } from './commands/orient.ts';
-import { runPlan } from './commands/plan.ts';
-import { runPolice } from './commands/police.ts';
-import { runQuickfix } from './commands/quickfix.ts';
-import { runResidue } from './commands/residue.ts';
-import { runSelfHostAlphaAsync } from './commands/self-host-alpha.ts';
-import { runSpec } from './commands/spec.ts';
-import { runStart } from './commands/start.ts';
-import { runStatus } from './commands/status.ts';
-import { runTasks } from './commands/tasks.ts';
-import { runUpgrade } from './commands/upgrade.ts';
-import { runTelemetry } from './commands/telemetry.ts';
-import { runTeam } from './commands/team.ts';
-import { runTestAsync } from './commands/test.ts';
-import { runValidate } from './commands/validate.ts';
-import { runVerify } from './commands/verify.ts';
-import { runWelcome } from './commands/welcome.ts';
-import { runRegistry } from './commands/registry.ts';
-import { runRegistryDiff } from './commands/registry-diff.ts';
-import { runReplacementLane } from './commands/replacement-lane.ts';
-import { runRollback } from './commands/rollback.ts';
-import { runReview } from './commands/review.ts';
-import { runReviewAdvisory } from './commands/review-advisory.ts';
-import { runMigrate } from './commands/migrate.ts';
-import { runAgentPack } from './commands/agent-pack.ts';
-import { runActor } from './commands/actor.ts';
-import { runAtomRef } from './commands/atom-ref.ts';
-import { runAtomCapsule } from './commands/atom-capsule.ts';
-import { runMapCapsule } from './commands/map-capsule.ts';
-import { runRescue } from './commands/rescue.ts';
-import { runDaemon } from './commands/daemon.ts';
-import { runCache } from './commands/cache.ts';
-import { runCleanup } from './commands/cleanup/index.ts';
-import { runHealthReport } from './commands/health-report.ts';
-import { runTaskflow } from './commands/taskflow.ts';
-import { runTaskView } from './commands/task-view.ts';
-import { runWriteTicket } from './commands/write-ticket.ts';
 import { applyProjectRootRedirect } from './commands/shared/project-root.ts';
 
 type CliRunner = (argv: string[]) => Promise<CommandResult | object> | CommandResult | object;
+
+// Command modules load on first use so a hook or other short command does not
+// pay module-load cost for the whole command surface.
+function lazyRunner<Module extends object>(load: () => Promise<Module>, exportName: keyof Module & string): CliRunner {
+  return async (argv: string[]) => ((await load())[exportName] as unknown as CliRunner)(argv);
+}
 export const cliCommandRunners: Record<string, CliRunner> = {
-  atomize: runAtomize,
-  'atm-chart': runATMChart,
-  baseline: runBaseline,
-  batch: runBatch,
-  bootstrap: runBootstrap,
-  setup: runSetup,
-  budget: runBudget,
-  candidates: runCandidates,
-  create: runCreate,
-  'create-map': runCreateMap,
-  doctor: runDoctor,
-  emergency: runEmergency,
-  explain: runExplain,
-  experience: runExperience,
-  evidence: runEvidence,
-  'framework-mode': runFrameworkMode,
-  git: runAtmGit,
-  guard: runGuard,
-  hook: runHook,
-  guide: runGuide,
-  handoff: runHandoff,
-  init: runInit,
-  'internal-release': runInternalRelease,
-  charter: runCharter,
-  'git-hooks': runGitHooks,
-  integration: runIntegration,
-  lane: runLane,
-  lock: runLock,
-  next: runNext,
-  orient: runOrient,
-  plan: runPlan,
-  police: runPolice,
-  quickfix: runQuickfix,
-  residue: runResidue,
-  'self-host-alpha': runSelfHostAlphaAsync,
-  spec: runSpec,
-  start: runStart,
-  status: runStatus,
-  tasks: runTasks,
-  upgrade: runUpgrade,
-  telemetry: runTelemetry,
-  team: runTeam,
-  test: runTestAsync,
-  validate: runValidate,
-  verify: runVerify,
-  welcome: runWelcome,
-  registry: runRegistry,
-  'registry-diff': runRegistryDiff,
-  'replacement-lane': runReplacementLane,
-  rollback: runRollback,
-  review: runReview,
-  'review-advisory': runReviewAdvisory,
-  migrate: runMigrate,
-  'agent-pack': runAgentPack,
-  actor: runActor,
-  'atom-ref': runAtomRef,
-  'atom-capsule': runAtomCapsule,
-  'map-capsule': runMapCapsule,
-  rescue: runRescue,
-  daemon: runDaemon,
-  cache: runCache,
-  cleanup: runCleanup,
-  'health-report': runHealthReport,
-  identity: runIdentity,
-  taskflow: runTaskflow,
-  'task-view': runTaskView,
-  broker: runBroker,
-  route: runRoute,
-  'write-ticket': runWriteTicket
+  atomize: lazyRunner(() => import('./commands/atomize.ts'), 'runAtomize'),
+  'atm-chart': lazyRunner(() => import('./commands/atm-chart.ts'), 'runATMChart'),
+  baseline: lazyRunner(() => import('./commands/baseline.ts'), 'runBaseline'),
+  batch: lazyRunner(() => import('./commands/batch.ts'), 'runBatch'),
+  bootstrap: lazyRunner(() => import('./commands/bootstrap-entry.ts'), 'runBootstrap'),
+  setup: lazyRunner(() => import('./commands/setup.ts'), 'runSetup'),
+  budget: lazyRunner(() => import('./commands/budget.ts'), 'runBudget'),
+  candidates: lazyRunner(() => import('./commands/candidates.ts'), 'runCandidates'),
+  create: lazyRunner(() => import('./commands/create.ts'), 'runCreate'),
+  'create-map': lazyRunner(() => import('./commands/create-map.ts'), 'runCreateMap'),
+  doctor: lazyRunner(() => import('./commands/doctor.ts'), 'runDoctor'),
+  emergency: lazyRunner(() => import('./commands/emergency.ts'), 'runEmergency'),
+  explain: lazyRunner(() => import('./commands/explain.ts'), 'runExplain'),
+  experience: lazyRunner(() => import('./commands/experience.ts'), 'runExperience'),
+  evidence: lazyRunner(() => import('./commands/evidence.ts'), 'runEvidence'),
+  'framework-mode': lazyRunner(() => import('./commands/framework-development.ts'), 'runFrameworkMode'),
+  git: lazyRunner(() => import('./commands/git-governance.ts'), 'runAtmGit'),
+  guard: lazyRunner(() => import('./commands/guard.ts'), 'runGuard'),
+  hook: lazyRunner(() => import('./commands/hook.ts'), 'runHook'),
+  guide: lazyRunner(() => import('./commands/guide.ts'), 'runGuide'),
+  handoff: lazyRunner(() => import('./commands/handoff.ts'), 'runHandoff'),
+  init: lazyRunner(() => import('./commands/init.ts'), 'runInit'),
+  'internal-release': lazyRunner(() => import('./commands/internal-release.ts'), 'runInternalRelease'),
+  charter: lazyRunner(() => import('./commands/charter.ts'), 'runCharter'),
+  'git-hooks': lazyRunner(() => import('./commands/hook.ts'), 'runGitHooks'),
+  integration: lazyRunner(() => import('./commands/integration.ts'), 'runIntegration'),
+  lane: lazyRunner(() => import('./commands/lane.ts'), 'runLane'),
+  lock: lazyRunner(() => import('./commands/lock.ts'), 'runLock'),
+  next: lazyRunner(() => import('./commands/next.ts'), 'runNext'),
+  orient: lazyRunner(() => import('./commands/orient.ts'), 'runOrient'),
+  plan: lazyRunner(() => import('./commands/plan.ts'), 'runPlan'),
+  police: lazyRunner(() => import('./commands/police.ts'), 'runPolice'),
+  quickfix: lazyRunner(() => import('./commands/quickfix.ts'), 'runQuickfix'),
+  residue: lazyRunner(() => import('./commands/residue.ts'), 'runResidue'),
+  'self-host-alpha': lazyRunner(() => import('./commands/self-host-alpha.ts'), 'runSelfHostAlphaAsync'),
+  spec: lazyRunner(() => import('./commands/spec.ts'), 'runSpec'),
+  start: lazyRunner(() => import('./commands/start.ts'), 'runStart'),
+  status: lazyRunner(() => import('./commands/status.ts'), 'runStatus'),
+  tasks: lazyRunner(() => import('./commands/tasks.ts'), 'runTasks'),
+  upgrade: lazyRunner(() => import('./commands/upgrade.ts'), 'runUpgrade'),
+  telemetry: lazyRunner(() => import('./commands/telemetry.ts'), 'runTelemetry'),
+  team: lazyRunner(() => import('./commands/team.ts'), 'runTeam'),
+  test: lazyRunner(() => import('./commands/test.ts'), 'runTestAsync'),
+  validate: lazyRunner(() => import('./commands/validate.ts'), 'runValidate'),
+  verify: lazyRunner(() => import('./commands/verify.ts'), 'runVerify'),
+  welcome: lazyRunner(() => import('./commands/welcome.ts'), 'runWelcome'),
+  registry: lazyRunner(() => import('./commands/registry.ts'), 'runRegistry'),
+  'registry-diff': lazyRunner(() => import('./commands/registry-diff.ts'), 'runRegistryDiff'),
+  'replacement-lane': lazyRunner(() => import('./commands/replacement-lane.ts'), 'runReplacementLane'),
+  rollback: lazyRunner(() => import('./commands/rollback.ts'), 'runRollback'),
+  review: lazyRunner(() => import('./commands/review.ts'), 'runReview'),
+  'review-advisory': lazyRunner(() => import('./commands/review-advisory.ts'), 'runReviewAdvisory'),
+  migrate: lazyRunner(() => import('./commands/migrate.ts'), 'runMigrate'),
+  'agent-pack': lazyRunner(() => import('./commands/agent-pack.ts'), 'runAgentPack'),
+  actor: lazyRunner(() => import('./commands/actor.ts'), 'runActor'),
+  'atom-ref': lazyRunner(() => import('./commands/atom-ref.ts'), 'runAtomRef'),
+  'atom-capsule': lazyRunner(() => import('./commands/atom-capsule.ts'), 'runAtomCapsule'),
+  'map-capsule': lazyRunner(() => import('./commands/map-capsule.ts'), 'runMapCapsule'),
+  rescue: lazyRunner(() => import('./commands/rescue.ts'), 'runRescue'),
+  daemon: lazyRunner(() => import('./commands/daemon.ts'), 'runDaemon'),
+  cache: lazyRunner(() => import('./commands/cache.ts'), 'runCache'),
+  cleanup: lazyRunner(() => import('./commands/cleanup/index.ts'), 'runCleanup'),
+  'health-report': lazyRunner(() => import('./commands/health-report.ts'), 'runHealthReport'),
+  identity: lazyRunner(() => import('./commands/identity.ts'), 'runIdentity'),
+  taskflow: lazyRunner(() => import('./commands/taskflow.ts'), 'runTaskflow'),
+  'task-view': lazyRunner(() => import('./commands/task-view.ts'), 'runTaskView'),
+  broker: lazyRunner(() => import('./commands/broker.ts'), 'runBroker'),
+  route: lazyRunner(() => import('./commands/route.ts'), 'runRoute'),
+  'write-ticket': lazyRunner(() => import('./commands/write-ticket.ts'), 'runWriteTicket')
 };
 
 export async function runCli(argv = process.argv.slice(2), io = { stdout: process.stdout, stderr: process.stderr }) {
