@@ -238,13 +238,45 @@ export function isReleasedLockRecord(value) {
     }
     return false;
 }
-export function createLockConflictError(workItemId, existing) {
+/**
+ * Single shared predicate for lock lease expiry (INV-ATM-009): a lock whose
+ * heartbeatAt + ttlSeconds is in the past is expired.  Records without a
+ * parseable lease are 'unknown' and stay conservatively occupying.
+ */
+export function classifyLockLease(existing, nowMs) {
+    const heartbeatMs = Date.parse(String(existing?.heartbeatAt ?? existing?.lockedAt ?? ''));
+    const ttlSeconds = Number(existing?.ttlSeconds);
+    if (!Number.isFinite(heartbeatMs) || !Number.isFinite(ttlSeconds) || ttlSeconds <= 0 || !Number.isFinite(nowMs)) {
+        return { state: 'unknown', expiredAt: null, expiredForSeconds: null };
+    }
+    const expiresMs = heartbeatMs + ttlSeconds * 1000;
+    return nowMs > expiresMs
+        ? { state: 'expired', expiredAt: new Date(expiresMs).toISOString(), expiredForSeconds: Math.floor((nowMs - expiresMs) / 1000) }
+        : { state: 'live', expiredAt: null, expiredForSeconds: null };
+}
+export function createLockConflictError(workItemId, existing, nowMs = Date.now()) {
     const lockedBy = existing && typeof existing.lockedBy === 'string' ? existing.lockedBy : null;
-    const error = new Error(`Active lock already exists for ${workItemId}${lockedBy ? ` (owner: ${lockedBy})` : ''}.`);
+    const lease = classifyLockLease(existing, nowMs);
+    const expiredReceipt = lease.state === 'expired'
+        ? {
+            workItemId,
+            lockedBy,
+            heartbeatAt: existing?.heartbeatAt ?? null,
+            ttlSeconds: existing?.ttlSeconds ?? null,
+            expiredAt: lease.expiredAt,
+            expiredForSeconds: lease.expiredForSeconds,
+            requiredNextStep: `Lease is expired but the lock record is not released; the previous owner or the Captain must run \`node atm.mjs lock release --task ${workItemId}\` (or \`tasks repair-claim\`) first. ATM does not delete another actor's lock silently.`
+        }
+        : null;
+    const error = new Error(expiredReceipt
+        ? `Expired (not released) lock exists for ${workItemId}${lockedBy ? ` (owner: ${lockedBy})` : ''}; release or repair it before claiming.`
+        : `Active lock already exists for ${workItemId}${lockedBy ? ` (owner: ${lockedBy})` : ''}.`);
     error.code = 'ATM_LOCK_CONFLICT';
     error.details = {
         workItemId,
         lockedBy,
+        leaseState: lease.state,
+        ...(expiredReceipt ? { expiredReceipt } : {}),
         existing
     };
     return error;
