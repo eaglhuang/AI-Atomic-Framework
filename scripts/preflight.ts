@@ -16,10 +16,11 @@ export interface PreflightCheck {
   readonly appendFiles?: readonly string[];
   readonly runEachFile?: boolean;
   readonly heavy?: boolean;
+  readonly skipOnPlatforms?: readonly string[];
   readonly estimateSeconds: number;
 }
 export interface PreflightConfig { readonly baseRef: string; readonly checks: readonly PreflightCheck[] }
-export type Selection = { readonly check: PreflightCheck; readonly status: 'run' | 'skip-not-applicable' | 'skip-heavy' };
+export type Selection = { readonly check: PreflightCheck; readonly status: 'run' | 'skip-not-applicable' | 'skip-heavy' | 'skip-platform' };
 
 export function parsePreflightConfig(text: string): PreflightConfig {
   const raw = JSON.parse(text);
@@ -39,10 +40,11 @@ export function parsePreflightConfig(text: string): PreflightConfig {
 const anyMatch = (globs: readonly string[], file: string) => globs.some((glob) => glob === '**' || matchesPolicyGlob(glob, file));
 
 /** Fail-closed on applicability: with no known changed files nothing is assumed irrelevant, so every check is selected. */
-export function selectChecks(config: PreflightConfig, changed: readonly string[], opts: { all: boolean; heavy: boolean }): Selection[] {
+export function selectChecks(config: PreflightConfig, changed: readonly string[], opts: { all: boolean; heavy: boolean; platform?: string }): Selection[] {
   return config.checks.map((check) => {
     const applicable = opts.all || changed.length === 0 || changed.some((file) => anyMatch(check.appliesTo, file));
     if (!applicable) return { check, status: 'skip-not-applicable' as const };
+    if (opts.platform && check.skipOnPlatforms?.includes(opts.platform)) return { check, status: 'skip-platform' as const };
     if (check.heavy && !opts.heavy) return { check, status: 'skip-heavy' as const };
     return { check, status: 'run' as const };
   });
@@ -79,7 +81,7 @@ function main(): number {
   catch (error) { console.error(`preflight: cannot load docs/governance/preflight-checks.json (${(error as Error).message})`); return 2; }
   const base = baseIndex >= 0 ? argv[baseIndex + 1] : config.baseRef;
   const changed = collectChanged(repo, base);
-  const selection = selectChecks(config, changed, { all: argv.includes('--all'), heavy: argv.includes('--heavy') });
+  const selection = selectChecks(config, changed, { all: argv.includes('--all'), heavy: argv.includes('--heavy'), platform: process.platform });
   if (argv.includes('--list')) {
     for (const { check, status } of selection) console.log(`${status.padEnd(20)} ${check.id.padEnd(24)} ~${check.estimateSeconds}s  (CI: ${check.ciStep})`);
     return 0;
@@ -87,7 +89,7 @@ function main(): number {
   console.log(`preflight: ${changed.length} changed file(s) vs ${base}`);
   const results: { id: string; outcome: string; seconds: number }[] = [];
   for (const { check, status } of selection) {
-    if (status !== 'run') { results.push({ id: check.id, outcome: status === 'skip-heavy' ? 'SKIP (heavy: add --heavy)' : 'skip (not relevant)', seconds: 0 }); continue; }
+    if (status !== 'run') { results.push({ id: check.id, outcome: status === 'skip-heavy' ? 'SKIP (heavy: add --heavy)' : status === 'skip-platform' ? `SKIP (CI-only on ${process.platform}; run in CI or a Linux shell)` : 'skip (not relevant)', seconds: 0 }); continue; }
     const started = Date.now();
     const commands = commandsFor(check, changed, base);
     let ok = true;
@@ -101,9 +103,9 @@ function main(): number {
   console.log('\npreflight summary');
   for (const row of results) console.log(`  ${row.id.padEnd(24)} ${row.outcome}${row.seconds ? ` (${row.seconds}s)` : ''}`);
   const failed = results.filter((row) => row.outcome.startsWith('FAIL'));
-  const heavySkipped = results.some((row) => row.outcome.startsWith('SKIP (heavy'));
+  const heavySkipped = results.some((row) => row.outcome.startsWith('SKIP (heavy') || row.outcome.startsWith('SKIP (CI-only'));
   if (failed.length > 0) { console.log(`\nNEXT: fix ${failed.map((row) => row.id).join(', ')} and rerun npm run preflight.`); return 1; }
-  console.log(heavySkipped ? '\nPASS (heavy checks skipped). If you changed packages/*/src, run npm run preflight -- --heavy before pushing.' : '\nPASS. Safe to push.');
+  console.log(heavySkipped ? '\nPASS (heavy or CI-only checks skipped). If you changed packages/*/src, run npm run preflight -- --heavy where supported, otherwise rely on CI for dist freshness.' : '\nPASS. Safe to push.');
   return 0;
 }
 

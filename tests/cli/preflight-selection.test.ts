@@ -23,6 +23,10 @@ assert.equal(src.typecheck, 'run');
 assert.equal(src['dist-freshness'], 'skip-heavy');
 assert.equal(run(['packages/cli/src/a.ts'], { all: false, heavy: true })['dist-freshness'], 'run');
 
+// Platform-restricted checks are reported as CI-only, even with --heavy.
+assert.equal(Object.fromEntries(selectChecks(config, ['packages/cli/src/a.ts'], { all: false, heavy: true, platform: 'win32' }).map((s) => [s.check.id, s.status]))['dist-freshness'], 'skip-platform');
+assert.equal(Object.fromEntries(selectChecks(config, ['packages/cli/src/a.ts'], { all: false, heavy: true, platform: 'linux' }).map((s) => [s.check.id, s.status]))['dist-freshness'], 'run');
+
 // .github changes are never treated as docs-only.
 assert.equal(run(['.github/workflows/ci.yml'])['ci-product-lane'], 'run');
 

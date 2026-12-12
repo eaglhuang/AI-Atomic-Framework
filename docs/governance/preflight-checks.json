@@ -2,7 +2,7 @@
   "schemaId": "atm.preflightChecks.v1",
   "specVersion": "0.1.0",
   "baseRef": "origin/main",
-  "notes": "Data table for npm run preflight. Each check mirrors a CI step (ciStep) and runs only when a changed file matches appliesTo (globs; '**' crosses directories). heavy checks need --heavy. appendFiles adds the changed files matching the globs to the command. Edit this file, not the script, to add or retune checks.",
+  "notes": "Data table for npm run preflight. Each check mirrors a CI step (ciStep) and runs only when a changed file matches appliesTo (globs; '**' crosses directories). heavy checks need --heavy. skipOnPlatforms lists platforms where the check cannot run locally (it needs a symlinked node_modules in a throwaway worktree) and is reported as CI-only. appendFiles adds the changed files matching the globs to the command. Edit this file, not the script, to add or retune checks.",
   "checks": [
     {
       "id": "encoding",
@@ -70,6 +70,7 @@
       "command": "node --strip-types scripts/validate-cli-dist-freshness.ts --base {base}",
       "appliesTo": ["packages/*/src/**", "scripts/**", "schemas/**", "templates/**", "package.json", "package-lock.json", "packages/cli/dist/**"],
       "heavy": true,
+      "skipOnPlatforms": ["win32"],
       "estimateSeconds": 600
     }
   ]
