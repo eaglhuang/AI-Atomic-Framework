@@ -64,6 +64,8 @@ In a repository that already has task cards, `next --json` without a prompt answ
 
 Use `npm run validate:quick` for the lightest smoke lane. When you want `quick` to follow the files you actually touched, run `npm run validate:quick:changed`. Use `npm run validate:standard` for the broader governance suite before push or CI when you need wider confidence, and `npm run validate:full` for the heaviest release-grade sweep.
 
+When several agents share one machine, serialize heavy runs with `node atm.mjs resource-lock run --name heavy --actor <actor> --timeout 1800 -- npm run validate:full`; a busy lock returns a queue ticket and stale locks are taken over automatically.
+
 The validator runner now reads the unified test catalog and reports two extra machine-readable views:
 
 - `selection`: which catalog-backed validator families were actually selected for this run, including `catalogSchemaId` and `duplicateDedupeKeys`.

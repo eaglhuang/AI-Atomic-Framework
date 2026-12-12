@@ -2689,6 +2689,23 @@
         "node atm.mjs doctor --json"
       ],
       "sourceOwner": "docs/governance/error-code-registry.json"
+    },
+    {
+      "prefix": "ATM_RESOURCE_LOCK_",
+      "category": "resource-lock",
+      "shortDescription": "The cross-process resource lock reported a busy lock, queue ticket, wait timeout, ownership mismatch, or failed wrapped command.",
+      "remediation": [
+        "Run node atm.mjs resource-lock status --name <lock> --json to inspect the owner, heartbeat, and queue.",
+        "Use node atm.mjs resource-lock wait --name <lock> --actor <actor> --timeout <seconds> --json to keep a queue position; a busy lock is a ticket, not a failure to fix.",
+        "Release a lock owned by another actor with --force only after the project owner approves; stale locks are taken over automatically when the TTL or dead-owner rule applies."
+      ],
+      "retryable": true,
+      "requiresHumanApproval": false,
+      "relatedCommands": [
+        "node atm.mjs resource-lock status --name <lock> --json",
+        "node atm.mjs resource-lock wait --name <lock> --actor <actor> --timeout <seconds> --json"
+      ],
+      "sourceOwner": "packages/cli/src/commands/resource-lock/index.ts"
     }
   ]
 }

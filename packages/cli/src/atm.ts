@@ -79,6 +79,7 @@ import { runRescue } from './commands/rescue.ts';
 import { runDaemon } from './commands/daemon.ts';
 import { runCache } from './commands/cache.ts';
 import { runCleanup } from './commands/cleanup/index.ts';
+import { runResourceLock } from './commands/resource-lock/index.ts';
 import { runHealthReport } from './commands/health-report.ts';
 import { runTaskflow } from './commands/taskflow.ts';
 import { runTaskView } from './commands/task-view.ts';
@@ -149,6 +150,7 @@ export const cliCommandRunners: Record<string, CliRunner> = {
   daemon: runDaemon,
   cache: runCache,
   cleanup: runCleanup,
+  'resource-lock': runResourceLock,
   'health-report': runHealthReport,
   identity: runIdentity,
   taskflow: runTaskflow,
