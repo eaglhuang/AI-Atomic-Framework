@@ -1,0 +1,14 @@
+{
+  "schemaId": "atm.governanceBacklogItem.v1",
+  "date": "2026-12-07",
+  "repo": "AI-Atomic-Framework",
+  "type": "Bug",
+  "severity": "Medium",
+  "status": "Local source repair validated; publication pending",
+  "id": "ATM-BUG-2026-12-07-002",
+  "area": "CLI project-root resolution / enclosing Git repository",
+  "finding": "A run from a directory nested inside another Git repository silently changed behavior depending on that enclosing repository: with an ATM marker above, the CLI moved to the ancestor without telling the caller, and with no marker anywhere the CLI fell back to the nested directory without any message while Git-backed diagnostics (for example doctor git-worktree-readiness) reported the enclosing repository as the work tree. Callers could not tell that an enclosing repository had been consulted or adopted.",
+  "expectedBehavior": "Resolution stops at the nearest ancestor carrying .atm/config.json (bounded by the enclosing work tree), never adopts an unmarked enclosing repository, and reports both outcomes as structured messages: ATM_PROJECT_ROOT_REDIRECTED (info) when it moved to an ancestor marker and ATM_PROJECT_ROOT_UNRESOLVED (warn, fallback run-in-place) when no marker exists below the enclosing repository.",
+  "evidenceOrRepro": "Temp layout: outer Git repository without .atm, nested/deep directory without Git. Before: next and doctor from or with --cwd on nested/deep returned no root message at all; with a marker on the outer repository the redirect was also silent. After: tests/cli/subdirectory-runs-from-project-root.test.ts asserts the redirect notice, the unresolved notice for implicit and explicit --cwd, nearest-marker precedence, and that the enclosing repository stays untouched.",
+  "followUp": "Explicit --cwd was already respected for project-root selection; Git-backed commands that call git rev-parse --show-toplevel (git.ts, doctor worktree readiness) still report the enclosing repository and could surface the same notice in a later pass."
+}
