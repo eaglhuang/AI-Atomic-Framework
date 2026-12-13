@@ -1,0 +1,14 @@
+{
+  "schemaId": "atm.governanceBacklogItem.v1",
+  "id": "ATM-BUG-2026-12-03-001",
+  "date": "2026-12-03",
+  "repo": "AI-Atomic-Framework",
+  "type": "Bug",
+  "severity": "High",
+  "status": "Fixed and published in 0.1.33",
+  "area": "Task direction scope / planning mirror guard",
+  "finding": "A task card authored inside the target repository was treated as an external planning mirror, so claim removed every file under its docs parent directories from allowedFiles and hooks blocked sibling deliverables (3KLife PROG-2-10613). Mirror guards now derive only from external planning sources.",
+  "expectedBehavior": "unavailable",
+  "evidenceOrRepro": "unavailable",
+  "followUp": "Residual: persisted locks keep the old guard until re-claim; historical-delivery.test.ts fails on origin/main independently of this repair."
+}

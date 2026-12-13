@@ -1,0 +1,14 @@
+{
+  "schemaId": "atm.governanceBacklogItem.v1",
+  "id": "ATM-BUG-2026-12-03-002",
+  "date": "2026-12-03",
+  "repo": "AI-Atomic-Framework",
+  "type": "Bug",
+  "severity": "Medium",
+  "status": "Open",
+  "area": "Sealed runner build / TypeScript incremental cache",
+  "finding": "A second full sealed build that restores the persisted tsconfig.build.tsbuildinfo into a fresh sealed worktree emits only changed declarations into .types, so package declaration copying drops files (164 fewer .d.ts under the CLI package; onefile 2291 to 2127 files) while the build still reports fullRebuild and exit 0. Runtime code is unaffected and the npm release builds from a fresh checkout.",
+  "expectedBehavior": "a full build ignores the incremental cache (or restores .types with it) and fails if the declaration set shrinks unexpectedly.",
+  "evidenceOrRepro": "unavailable",
+  "followUp": "unavailable"
+}

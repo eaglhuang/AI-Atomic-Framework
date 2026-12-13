@@ -1,0 +1,14 @@
+{
+  "schemaId": "atm.governanceBacklogItem.v1",
+  "date": "2026-12-12",
+  "repo": "AI-Atomic-Framework",
+  "type": "Bug",
+  "severity": "Medium",
+  "status": "Fix in review (PR #504)",
+  "id": "ATM-BUG-2026-12-12-001",
+  "area": "taskflow open / repeated --scope-path",
+  "finding": "taskflow open keeps only the last value when --scope-path is passed more than once. Earlier scope paths are silently dropped from the new task's scopePaths.",
+  "expectedBehavior": "Every repeated --scope-path value is kept, in order and de-duplicated, in the opened task's scopePaths. Invalid or unknown values fail with a precise error code.",
+  "evidenceOrRepro": "Pass two --scope-path flags to taskflow open and inspect the resulting task scopePaths; only the second value remains. A worktree on branch fix/taskflow-open-repeated-scope-path exists locally; its fix status is not verified by this record.",
+  "followUp": "Add a regression test that opens a task with two or more --scope-path flags and asserts all values are kept. Confirm the fix branch before closing this item."
+}

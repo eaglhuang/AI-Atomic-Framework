@@ -1,0 +1,14 @@
+{
+  "schemaId": "atm.governanceBacklogItem.v1",
+  "date": "2026-12-11",
+  "repo": "AI-Atomic-Framework",
+  "type": "Optimization",
+  "severity": "Low",
+  "status": "Open",
+  "id": "ATM-BUG-2026-12-11-003",
+  "area": "internal-release sync / missing --repo usability",
+  "finding": "internal-release sync without --repo exits with ATM_CLI_USAGE ('internal-release sync requires at least one --repo <path>.', packages/cli/src/commands/internal-release/command.ts). The refusal names neither a configured default adopter set nor a discovery hint, so an operator syncing to adopter repositories has to know every target path up front. Observed during 2026-12-10 adopter sync work.",
+  "expectedBehavior": "When --repo is omitted, either resolve a declared default internal adopter target list (configuration, not hard-coded paths) or return a usage error that lists the discovered or configured candidate repositories with a copy-paste command.",
+  "evidenceOrRepro": "Run node atm.mjs internal-release sync --json without --repo: exit code 2, ATM_CLI_USAGE.",
+  "followUp": "Low priority. Keep explicit --repo as the authoritative form; any default list must be data-driven configuration per INV-ATM-009."
+}

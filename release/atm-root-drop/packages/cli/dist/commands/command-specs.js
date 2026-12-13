@@ -9,6 +9,7 @@ import setupSpec from './command-specs/setup.spec.js';
 import budgetSpec from './command-specs/budget.spec.js';
 import cacheSpec from './command-specs/cache.spec.js';
 import cleanupSpec from './command-specs/cleanup.spec.js';
+import resourceLockSpec from './command-specs/resource-lock.spec.js';
 import candidatesSpec from './command-specs/candidates.spec.js';
 import createSpec from './command-specs/create.spec.js';
 import atmChartSpec from './command-specs/atm-chart.spec.js';
@@ -87,6 +88,7 @@ export const commandSpecs = Object.freeze({
     budget: budgetSpec,
     cache: cacheSpec,
     cleanup: cleanupSpec,
+    'resource-lock': resourceLockSpec,
     candidates: candidatesSpec,
     create: createSpec,
     'create-map': createMapSpec,
