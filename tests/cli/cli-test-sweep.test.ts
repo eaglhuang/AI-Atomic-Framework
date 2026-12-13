@@ -102,6 +102,28 @@ try {
 
 } finally { rmSync(poolSignals, { recursive: true, force: true }); }
 
+// No barrier between groups: the first file waits for the last of more than
+// concurrency * 8 files to start, which fixed checkpoint groups never reach.
+// A writer in such a set must still be attributed through the grouped rerun.
+const wideSignals = mkdtempSync(path.join(os.tmpdir(), 'atm-sweep-wide-signals-'));
+try {
+  const marker = JSON.stringify(path.join(wideSignals, 'last-started'));
+  const names = Array.from({ length: 20 }, (_, index) => `wide-${String(index).padStart(2, '0')}.test.ts`);
+  for (const name of names) writeFileSync(path.join(fixture, 'tests', name), '');
+  writeFileSync(path.join(fixture, 'tests', names[0]), `import {existsSync} from 'node:fs'; const timer=setInterval(()=>{if(existsSync(${marker}))clearInterval(timer);},10);`);
+  writeFileSync(path.join(fixture, 'tests', names[19]), `import {writeFileSync} from 'node:fs'; writeFileSync(${marker},'ready');`);
+  git('add', 'tests'); git('commit', '--quiet', '-m', 'wide pool fixture');
+  // Generous deadline: the first file waits for 19 process starts on a loaded host.
+  const wideConfig = { ...config, concurrency: 2, timeoutMs: 120000 };
+  const wide = await runSweep(fixture, wideConfig, names);
+  assert.ok(wide.length === names.length && wide.every(isClean), 'one pool spans the whole set');
+  const withWriter = [...names.slice(1), 'writer.test.ts'];
+  const attributed = await runSweep(fixture, wideConfig, withWriter);
+  assert.deepEqual(attributed.map((result) => result.test), withWriter, 'every file is reported once after the grouped rerun');
+  assert.deepEqual(attributed.filter((result) => !isClean(result)).map((result) => result.test), ['writer.test.ts']);
+  assert.equal(git('status', '--porcelain').toString(), '', 'writes are discarded after the grouped rerun');
+} finally { rmSync(wideSignals, { recursive: true, force: true }); }
+
 const available = Object.keys(tests);
 assert.deepEqual(validateConfig({ ...config, quarantine: [{ test: 'fail.test.ts', reason: 'failing-on-main', detail: 'exit 3', disposition: 'triage' }] }, available), []);
 assert.match(validateConfig({ ...config, quarantine: [{ test: 'fail.test.ts', reason: 'failing-on-main', detail: ' ', disposition: 'triage' }] }, available).join(), /needs a detail/);
