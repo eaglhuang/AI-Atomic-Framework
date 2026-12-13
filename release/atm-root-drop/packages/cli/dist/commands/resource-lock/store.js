@@ -170,7 +170,10 @@ export function acquireLock(cwd, name, actorId, ttlSeconds = DEFAULT_TTL_SECONDS
         const waiting = listTickets(cwd, name).filter((ticket) => ticket.actorId !== actorId);
         const mine = readJson(path.join(paths.queueDir, `${normalizeLockName(actorId)}.json`));
         // Fair queue: a ticket that was enqueued earlier than ours goes first.
-        if (waiting.some((ticket) => ticket.enqueuedAt < (mine?.enqueuedAt ?? nowIso())))
+        // Same order as listTickets: enqueuedAt, then actorId, so same-millisecond tickets tie-break deterministically.
+        const mineAt = mine?.enqueuedAt ?? nowIso();
+        const precedesMine = (ticket) => ticket.enqueuedAt < mineAt || (ticket.enqueuedAt === mineAt && ticket.actorId.localeCompare(actorId) < 0);
+        if (waiting.some(precedesMine))
             return queued(cwd, name, actorId, current ?? createRecord(name, 'queue-head', ttlSeconds));
         const record = createRecord(name, actorId, ttlSeconds);
         if (tryCreate(paths.file, record)) {
