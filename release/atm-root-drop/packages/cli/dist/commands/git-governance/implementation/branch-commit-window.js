@@ -1,3 +1,4 @@
+import { isPidAlive } from "../../../_vendor/core/dist/broker/lease-liveness.js";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, } from "node:fs";
 import path from "node:path";
 import { CliError, relativePathFrom, } from "../../shared.js";
@@ -68,24 +69,7 @@ export function inspectCurrentBranchCommitQueueStatus(cwd) {
     };
 }
 export function isBranchCommitQueueOwnerAlive(ownerPid) {
-    if (typeof ownerPid !== "number" ||
-        !Number.isInteger(ownerPid) ||
-        ownerPid <= 0) {
-        return null;
-    }
-    try {
-        process.kill(ownerPid, 0);
-        return true;
-    }
-    catch (error) {
-        const code = error && typeof error === "object" && "code" in error
-            ? String(error.code ?? "")
-            : "";
-        if (code === "ESRCH") {
-            return false;
-        }
-        return true;
-    }
+    return isPidAlive(ownerPid);
 }
 export function readBranchCommitQueueLockRecord(lockPath) {
     try {
