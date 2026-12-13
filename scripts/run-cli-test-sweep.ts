@@ -49,6 +49,8 @@ export interface SweepBatchTrace {
 export interface SweepRunOptions {
   readonly logFile?: string;
   readonly onBatch?: (trace: SweepBatchTrace) => void;
+  /** Files per dirty check. Defaults to the whole set; one file when concurrency is 1. */
+  readonly checkpointSize?: number;
 }
 
 // 'stale-source-digest' is distinct from 'stale-assertion': the test's own
@@ -77,6 +79,32 @@ export function validateConfig(config: SweepConfig, available: readonly string[]
     if (typeof entry.detail !== 'string' || entry.detail.trim().length === 0) errors.push(`serial test ${entry.test} needs a detail`);
   }
   return errors;
+}
+
+export interface ShardSpec { readonly index: number; readonly total: number }
+
+/** Parses `i/n` (1-based). Returns an error string for anything else; never guesses. */
+export function parseShardSpec(value: string): ShardSpec | string {
+  const match = /^(\d+)\/(\d+)$/.exec(value);
+  if (!match) return `--shard must look like i/n (for example 1/4), got "${value}"`;
+  const index = Number(match[1]);
+  const total = Number(match[2]);
+  if (!(total >= 1) || !(index >= 1) || index > total) return `--shard ${value} is out of range: need 1 <= i <= n`;
+  return { index, total };
+}
+
+/**
+ * Splits the already-quarantine-filtered, sorted test list into one shard.
+ * - Parallel tests are dealt round-robin by position in the sorted list, so the
+ *   shards are disjoint and their union is the whole parallel set.
+ * - Serial tests share state, so they all stay together in shard 1 and keep
+ *   running one at a time after that shard's parallel batches.
+ * - Quarantine is filtered by the caller before sharding, identically in every shard.
+ */
+export function selectShard(selected: readonly string[], serial: ReadonlySet<string>, shard: ShardSpec): { parallel: string[]; serial: string[] } {
+  const sorted = [...selected].sort();
+  const parallel = sorted.filter((test) => !serial.has(test)).filter((_, position) => position % shard.total === shard.index - 1);
+  return { parallel, serial: shard.index === 1 ? sorted.filter((test) => serial.has(test)) : [] };
 }
 
 /** A failure is anything other than a clean exit that leaves the worktree unchanged. */
@@ -159,10 +187,11 @@ export async function runSweep(root: string, config: SweepConfig, only?: readonl
   const tests = only ?? readdirSync(testDir).filter((name) => name.endsWith('.test.ts')).sort();
   const results: TestResult[] = [];
   const concurrency = resolveSweepConcurrency(config.concurrency);
-  // Refill slots as files finish, rather than waiting for the slowest file
-  // after every handful. Checkpoint groups bound dirty attribution/retries;
-  // all workers drain before preserving writes or retrying serially.
-  const checkpointSize = concurrency === 1 ? 1 : concurrency * 8;
+  // One pool over the whole set, so no slot waits on a group boundary. Only a
+  // dirty run falls back to bounded groups to narrow attribution and retries;
+  // all workers drain before preserving writes or retrying.
+  const attributionSize = concurrency * 8;
+  const checkpointSize = concurrency === 1 ? 1 : options.checkpointSize ?? Math.max(1, tests.length);
   for (let index = 0; index < tests.length; index += checkpointSize) {
     const batch = tests.slice(index, index + checkpointSize);
     const before = worktreeState(root);
@@ -189,6 +218,10 @@ export async function runSweep(root: string, config: SweepConfig, only?: readonl
       continue;
     }
     preserveBatchChanges(root);
+    if (batch.length > attributionSize) {
+      results.push(...await runSweep(root, config, batch, { ...options, checkpointSize: attributionSize }, 'retry'));
+      continue;
+    }
     for (const test of batch) {
       const [single] = await runSweep(root, config, [test], options, 'retry');
       results.push(single);
@@ -222,6 +255,13 @@ async function main(logFile?: string): Promise<void> {
     process.exitCode = 1;
     return;
   }
+  const shardIndex = process.argv.indexOf('--shard');
+  let shard: ShardSpec | undefined;
+  if (shardIndex >= 0) {
+    const parsed = parseShardSpec(process.argv[shardIndex + 1] ?? '');
+    if (typeof parsed === 'string') { console.error(parsed); process.exitCode = 1; return; }
+    shard = parsed;
+  }
   const quarantined = new Set(config.quarantine.map((entry) => entry.test));
   const includeQuarantine = process.argv.includes('--check-quarantine');
   const batches: SweepBatchTrace[] = [];
@@ -232,12 +272,15 @@ async function main(logFile?: string): Promise<void> {
   const startedAt = Date.now();
   const selected = available.filter((test) => includeQuarantine ? quarantined.has(test) : !quarantined.has(test)).sort();
   const serial = new Set((config.serial ?? []).map((entry) => entry.test));
-  const results = await runSweep(root, config, selected.filter((test) => !serial.has(test)), { logFile, onBatch: recordBatch });
+  const plan = shard ? selectShard(selected, serial, shard) : { parallel: selected.filter((test) => !serial.has(test)), serial: selected.filter((test) => serial.has(test)) };
+  // The quarantine-passes check is global, not per test, so it runs once, in shard 1.
+  const planned = includeQuarantine && shard && shard.index !== 1 ? { parallel: [], serial: [] } : plan;
+  const results = await runSweep(root, config, planned.parallel, { logFile, onBatch: recordBatch });
   if (worktreeState(root).size === 0) {
-    results.push(...await runSweep(root, { ...config, concurrency: 1 }, selected.filter((test) => serial.has(test)), { logFile, onBatch: recordBatch }));
+    results.push(...await runSweep(root, { ...config, concurrency: 1 }, planned.serial, { logFile, onBatch: recordBatch }));
   }
   const completedTests = new Set(results.map((result) => result.test));
-  const skippedTests = selected.filter((test) => !completedTests.has(test));
+  const skippedTests = [...planned.parallel, ...planned.serial].filter((test) => !completedTests.has(test));
   const failures = results.filter((result) => includeQuarantine ? isClean(result) : !isClean(result));
   sweepFailures = [...failures.map((result) => result.test), ...skippedTests].slice(0, 3);
   const slowTests = [...results]
@@ -250,6 +293,7 @@ async function main(logFile?: string): Promise<void> {
   const summary = {
     ok: failures.length === 0 && skippedTests.length === 0,
     mode: includeQuarantine ? 'check-quarantine' : 'sweep',
+    shard: shard ? `${shard.index}/${shard.total}` : null,
     ran: results.length,
     skippedTests,
     quarantined: quarantined.size,

@@ -18,6 +18,8 @@ function atmIn(processCwd: string, args: string[]) {
 const git = (cwd: string, args: string[]) => spawnSync('git', args, { cwd, encoding: 'utf8' });
 const same = (left: string, right: string) => realpathSync(left).toLowerCase() === realpathSync(right).toLowerCase();
 
+const codes = (result: { messages?: Array<{ code?: string }> }) => (result.messages ?? []).map((entry) => entry.code);
+
 const root = mkdtempSync(path.join(os.tmpdir(), 'subdir-root-'));
 const project = path.join(root, 'shop');
 try {
@@ -33,6 +35,11 @@ try {
     const result = atmIn(path.join(project, 'src', 'deep'), args);
     assert.notEqual(result.evidence?.nextAction?.status, 'needs-bootstrap', `${args.join(' ')} from src/deep must not ask for bootstrap`);
     assert.ok(same(result.cwd, project), `${args.join(' ')} runs in the project root, got ${result.cwd}`);
+    if (args.length === 1) {
+      const redirect = result.messages.find((entry: { code?: string }) => entry.code === 'ATM_PROJECT_ROOT_REDIRECTED');
+      assert.ok(redirect, 'a redirect to an ancestor marker is reported, never silent');
+      assert.ok(same(redirect.data.projectRoot, project));
+    }
   }
   assert.equal(existsSync(path.join(project, 'src', '.atm')), false, 'no nested .atm was created');
 
@@ -54,6 +61,36 @@ try {
   const nestedResult = atmIn(nested, ['next']);
   assert.ok(same(nestedResult.cwd, nested), 'a nested git repository is not redirected to its parent');
   assert.equal(nestedResult.evidence?.nextAction?.status, 'needs-bootstrap');
+
+  // A directory nested in an enclosing Git repository that carries no ATM marker
+  // anywhere on the way up is never adopted into that repository: ATM keeps the
+  // documented fallback (run in place) and says so in a structured message.
+  const outer = path.join(root, 'outer');
+  const inner = path.join(outer, 'nested', 'deep');
+  mkdirSync(inner, { recursive: true });
+  git(outer, ['init', '-q']);
+  for (const [processCwd, args] of [[inner, ['next']], [outer, ['next', '--cwd', inner]]] as Array<[string, string[]]>) {
+    const unresolved = atmIn(processCwd, args);
+    assert.ok(same(unresolved.cwd, inner), `${args.join(' ')} stays in the nested directory, got ${unresolved.cwd}`);
+    assert.ok(codes(unresolved).includes('ATM_PROJECT_ROOT_UNRESOLVED'), 'unresolved root is reported');
+    assert.ok(!codes(unresolved).includes('ATM_PROJECT_ROOT_REDIRECTED'));
+    const notice = unresolved.messages.find((entry: { code?: string }) => entry.code === 'ATM_PROJECT_ROOT_UNRESOLVED');
+    assert.ok(same(notice.data.enclosingGitRoot, outer));
+    assert.equal(notice.data.fallback, 'run-in-place');
+    assert.equal(unresolved.evidence?.nextAction?.status, 'needs-bootstrap');
+  }
+  assert.equal(existsSync(path.join(outer, '.atm')), false, 'the enclosing repository was not touched');
+
+  // The nearest marker wins: a nested project with its own marker is not redirected
+  // to an outer project's marker, and a repository root with no parent is silent.
+  atmIn(outer, ['bootstrap', '--cwd', outer]);
+  atmIn(inner, ['init']);
+  const nearest = atmIn(inner, ['next']);
+  assert.ok(same(nearest.cwd, inner), 'nearest marker is the nested project itself');
+  assert.ok(!codes(nearest).includes('ATM_PROJECT_ROOT_REDIRECTED'));
+  assert.ok(!codes(nearest).includes('ATM_PROJECT_ROOT_UNRESOLVED'));
+  const atRoot = atmIn(outer, ['next']);
+  assert.ok(!codes(atRoot).includes('ATM_PROJECT_ROOT_UNRESOLVED'), 'a repository root is not an unresolved subdirectory');
 } finally {
   rmSync(root, { recursive: true, force: true });
 }

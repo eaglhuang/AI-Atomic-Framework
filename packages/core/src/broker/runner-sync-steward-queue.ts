@@ -1,4 +1,5 @@
 import { RUNNER_SYNC_STEWARD_GENERATOR } from './global-resource-projection.ts';
+import { isLeaseExpired, leaseExpiresAtIso } from './lease-liveness.ts';
 import { buildRelatedTaskBatchEvidence, inferBrokerSurfaceFamily, type BrokerBatchEvidence } from './related-task-batching.ts';
 
 export type RunnerSyncStewardRequestInput = {
@@ -503,7 +504,7 @@ function normalizeRequestInput(request: RunnerSyncStewardRequestInput): Normaliz
 }
 
 function requestForGroup(request: NormalizedRequestInput, queuePosition: number): RunnerSyncStewardRequest {
-  const expiresAt = new Date(Date.parse(request.heartbeatAt) + request.ttlSeconds * 1000).toISOString();
+  const expiresAt = leaseExpiresAtIso(request.heartbeatAt, request.ttlSeconds);
   return {
     ...request,
     expiresAt,
@@ -513,9 +514,7 @@ function requestForGroup(request: NormalizedRequestInput, queuePosition: number)
 }
 
 function isExpired(request: RunnerSyncStewardRequest, now: string): boolean {
-  const expiresAt = Date.parse(request.expiresAt);
-  const nowMs = Date.parse(now);
-  return Number.isFinite(expiresAt) && Number.isFinite(nowMs) && expiresAt <= nowMs;
+  return isLeaseExpired(request.expiresAt, now);
 }
 
 function isFullCommitSha(value: string): boolean {

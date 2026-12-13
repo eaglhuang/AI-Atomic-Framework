@@ -10,6 +10,8 @@ import { readRuntimeBuildIdentity, resolveRuntimePackage, runtimeIdentityReadLim
 const root = mkdtempSync(path.join(os.tmpdir(), 'atm-runtime-identity-'));
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 let cases = 0;
+// Creating symlinks needs elevated rights on Windows (EPERM); skip that case there, never fake it.
+function trySymlink(target: string, link: string): boolean { try { symlinkSync(target, link); return true; } catch (error) { if ((error as NodeJS.ErrnoException).code === 'EPERM') return false; throw error; } }
 function test(name: string, fn: () => void) { fn(); cases++; console.log(`ok: ${name}`); }
 try {
   const pkg = path.join(root, 'cli');
@@ -32,7 +34,7 @@ try {
   test('environment hints cannot spoof identity', () => { const old = process.env.ATM_SOURCE_COMMIT; process.env.ATM_SOURCE_COMMIT = 'c'.repeat(40); assert.equal(readRuntimeBuildIdentity(moduleUrl).sourceCommit, content.sourceCommit); if (old === undefined) delete process.env.ATM_SOURCE_COMMIT; else process.env.ATM_SOURCE_COMMIT = old; });
   test('identity digest tampering fails closed', () => { writeFileSync(path.join(runtime, 'build-identity.json'), JSON.stringify({ ...content, buildId: 'f'.repeat(64) })); assert.equal(readRuntimeBuildIdentity(moduleUrl).status, 'mismatch'); writeIdentity(); });
   test('manifest traversal fails closed', () => { writeIdentity({ ...content, files: [{ path: '../runtime.mjs', sha256: hash('actual runtime') }] }); assert.equal(readRuntimeBuildIdentity(moduleUrl).status, 'mismatch'); writeIdentity(); });
-  test('symlink runtime member fails closed', () => { rmSync(path.join(runtime, 'runtime.mjs')); writeFileSync(path.join(root, 'foreign.mjs'), 'actual runtime'); symlinkSync(path.join(root, 'foreign.mjs'), path.join(runtime, 'runtime.mjs')); assert.equal(readRuntimeBuildIdentity(moduleUrl).status, 'mismatch'); rmSync(path.join(runtime, 'runtime.mjs')); writeFileSync(path.join(runtime, 'runtime.mjs'), 'actual runtime'); });
+  test('symlink runtime member fails closed', () => { rmSync(path.join(runtime, 'runtime.mjs')); writeFileSync(path.join(root, 'foreign.mjs'), 'actual runtime'); if (!trySymlink(path.join(root, 'foreign.mjs'), path.join(runtime, 'runtime.mjs'))) { writeFileSync(path.join(runtime, 'runtime.mjs'), 'actual runtime'); console.log('skip: symlink creation not permitted'); return; } assert.equal(readRuntimeBuildIdentity(moduleUrl).status, 'mismatch'); rmSync(path.join(runtime, 'runtime.mjs')); writeFileSync(path.join(runtime, 'runtime.mjs'), 'actual runtime'); });
   test('oversized runtime members fail before allocation', () => { writeFileSync(path.join(runtime, 'runtime.mjs'), ''); truncateSync(path.join(runtime, 'runtime.mjs'), runtimeIdentityReadLimits.maxMemberBytes + 1); assert.equal(readRuntimeBuildIdentity(moduleUrl).status, 'mismatch'); writeFileSync(path.join(runtime, 'runtime.mjs'), 'actual runtime'); });
   test('directory runtime members fail closed', () => { rmSync(path.join(runtime, 'runtime.mjs')); mkdirSync(path.join(runtime, 'runtime.mjs')); assert.equal(readRuntimeBuildIdentity(moduleUrl).status, 'mismatch'); rmSync(path.join(runtime, 'runtime.mjs'), { recursive: true }); writeFileSync(path.join(runtime, 'runtime.mjs'), 'actual runtime'); });
   if (process.platform !== 'win32') test('FIFO runtime member cannot block identity diagnostics', () => {

@@ -167,24 +167,31 @@ runTasksReadProjection(['--cwd', repo, '--all', '--summary']);
 assert.equal(snapshotAtm(repo), before, 'projection must not mutate .atm state');
 
 // --- regression: existing audit envelope is untouched ------------------------
-// The findings audit legitimately exits non-zero when the live repo has error-level
-// findings; this regression asserts envelope shape and routing only, never repo health.
+// This regression asserts envelope shape and routing only, never repo health. Run it in a
+// hermetic empty git repo so the result does not depend on the live ledger (CI and local
+// checkouts hold different .atm/history state).
+const auditRepo = mkdtempSync(path.join(tmpdir(), 'tasks-audit-envelope-'));
 let auditJson: string;
 try {
-  auditJson = execFileSync(
-    process.execPath,
-    ['atm.mjs', 'tasks', 'audit', '--json'],
-    {
-      cwd: frameworkRepo,
-      encoding: 'utf8',
-      maxBuffer: 64 * 1024 * 1024,
-      stdio: ['ignore', 'pipe', 'pipe']
-    }
-  );
-} catch (error) {
-  const failure = error as { stdout?: string; stderr?: string };
-  auditJson = String(failure.stdout || failure.stderr || '');
-  assert.ok(auditJson.length > 0, 'tasks audit --json must emit a JSON envelope even when it fails');
+  execFileSync('git', ['init', '-q'], { cwd: auditRepo, stdio: 'ignore' });
+  try {
+    auditJson = execFileSync(
+      process.execPath,
+      [path.join(frameworkRepo, 'atm.mjs'), 'tasks', 'audit', '--json'],
+      {
+        cwd: auditRepo,
+        encoding: 'utf8',
+        maxBuffer: 64 * 1024 * 1024,
+        stdio: ['ignore', 'pipe', 'pipe']
+      }
+    );
+  } catch (error) {
+    const failure = error as { stdout?: string; stderr?: string };
+    auditJson = String(failure.stdout || failure.stderr || '');
+    assert.ok(auditJson.length > 0, 'tasks audit --json must emit a JSON envelope even when it fails');
+  }
+} finally {
+  rmSync(auditRepo, { recursive: true, force: true });
 }
 const audit = JSON.parse(auditJson) as {
   command: string;

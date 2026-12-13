@@ -1,0 +1,14 @@
+{
+  "schemaId": "atm.governanceBacklogItem.v1",
+  "date": "2026-12-07",
+  "repo": "AI-Atomic-Framework",
+  "type": "Bug",
+  "severity": "Medium",
+  "status": "Local source repair validated; publication pending",
+  "id": "ATM-BUG-2026-12-07-001",
+  "area": "release-trust validator / Windows test portability",
+  "finding": "tests/release/release-trust.test.ts failed on Windows although it passes on Linux CI. tests/cli/runtime-identity-shared-resolver.test.ts converted a file URL with new URL(...).pathname, which yields /C:/... on Windows and a doubled drive prefix once resolved. Behind it, create-atm-exact-version used os.devNull (the Windows device path rejected by git) as GIT_CONFIG_GLOBAL, runtime-build-identity and the shared-resolver test called symlinkSync unconditionally (EPERM without symlink privilege), and release-artifact-manifest split tar listings on LF only, so bsdtar CRLF output produced a bogus package/ member.",
+  "expectedBehavior": "File URLs are converted with fileURLToPath, platform-specific null devices and symlink privileges are handled explicitly, and tar listings are split on CRLF or LF, so the release-trust validator behaves the same on Windows and POSIX.",
+  "evidenceOrRepro": "node --strip-types tests/release/release-trust.test.ts on Windows (PowerShell, bsdtar). Before: mkdir ENOENT on a doubled drive path, then git rejecting the NUL device, symlink EPERM, and tar reporting package/ not found. After the repair the test and node --strip-types scripts/validate-release-trust.ts --mode validate pass on Windows. A repo-wide grep of tests/ and scripts/ found exactly one .pathname-on-URL conversion.",
+  "followUp": "Under Git Bash the GNU tar on PATH treats a drive letter as a remote host; run release validators from PowerShell or cmd on Windows."
+}

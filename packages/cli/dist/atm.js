@@ -83,6 +83,7 @@ export const cliCommandRunners = {
     daemon: lazyRunner(() => import('./commands/daemon.js'), 'runDaemon'),
     cache: lazyRunner(() => import('./commands/cache.js'), 'runCache'),
     cleanup: lazyRunner(() => import('./commands/cleanup/index.js'), 'runCleanup'),
+    'resource-lock': lazyRunner(() => import('./commands/resource-lock/index.js'), 'runResourceLock'),
     'health-report': lazyRunner(() => import('./commands/health-report.js'), 'runHealthReport'),
     identity: lazyRunner(() => import('./commands/identity.js'), 'runIdentity'),
     taskflow: lazyRunner(() => import('./commands/taskflow.js'), 'runTaskflow'),

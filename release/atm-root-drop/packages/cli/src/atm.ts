@@ -87,6 +87,7 @@ export const cliCommandRunners: Record<string, CliRunner> = {
   daemon: lazyRunner(() => import('./commands/daemon.ts'), 'runDaemon'),
   cache: lazyRunner(() => import('./commands/cache.ts'), 'runCache'),
   cleanup: lazyRunner(() => import('./commands/cleanup/index.ts'), 'runCleanup'),
+  'resource-lock': lazyRunner(() => import('./commands/resource-lock/index.ts'), 'runResourceLock'),
   'health-report': lazyRunner(() => import('./commands/health-report.ts'), 'runHealthReport'),
   identity: lazyRunner(() => import('./commands/identity.ts'), 'runIdentity'),
   taskflow: lazyRunner(() => import('./commands/taskflow.ts'), 'runTaskflow'),
