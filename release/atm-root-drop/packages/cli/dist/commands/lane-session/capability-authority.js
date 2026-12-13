@@ -79,6 +79,31 @@ export function evaluateLaneCapability(input) {
             disclosure
         });
     }
+    // Adopted same-actor lane: the actor explicitly adopted the executing lane
+    // (recorded adoption, rebinding the lane to this actor) and the live claim is
+    // owned by that same actor. An expired-lane renewal can replace the claim's
+    // lane with a freshly minted one, which strands the lane the actor then
+    // adopts; the claim owner's own adopted lane is still that owner's authority.
+    // A different actor, an unadopted lane, or an expired lane never qualifies.
+    if (executingLaneSessionId
+        && ownerActorId
+        && ownerActorId === actorId
+        && isLiveAdoptionByActor(cwd, executingLaneSessionId, actorId, input.now)) {
+        return decision({
+            allowed: true,
+            decisionClass: 'adopted-same-actor-lane',
+            commandClass,
+            taskId,
+            actorId,
+            ownerActorId,
+            ownerLaneFingerprint,
+            executingLaneFingerprint,
+            proxyReceiptFingerprint: null,
+            reason: 'Executing lane was explicitly adopted by the claim owner actor.',
+            laneBound: true,
+            disclosure
+        });
+    }
     // Approved proxy/takeover: a governed receipt delegates this command class
     // from the owner lane to the executing lane.
     if (executingLaneSessionId) {
@@ -142,7 +167,7 @@ export function authorizeLaneCapability(input) {
                 // Consumed from the decision, not recomputed: the refusal reports the
                 // source the refusal itself consulted (INV-ATM-012).
                 disclosure: evaluated.disclosure,
-                remediation: 'Execute from the owner lane, adopt the owner lane through governance, or supply a proxy/takeover receipt via node atm.mjs lane proxy grant. The owner lane is recorded on the live claim; read it with the disclosed nextCommand rather than trying lane sessions in turn.'
+                remediation: 'Execute from the owner lane, adopt the owner lane through governance (a lane the claim owner actor explicitly adopted is accepted for that actor), or supply a proxy/takeover receipt via node atm.mjs lane proxy-grant. The owner lane is recorded on the live claim; read it with the disclosed nextCommand rather than trying lane sessions in turn.'
             }
         });
     }
@@ -211,6 +236,20 @@ function isAdoptionOf(cwd, executingLaneSessionId, ownerLaneId) {
         break;
     }
     return false;
+}
+function isLiveAdoptionByActor(cwd, laneSessionId, actorId, now) {
+    const session = readLaneSession(cwd, laneSessionId);
+    if (!session)
+        return false;
+    if (session.actorId !== actorId)
+        return false;
+    if (session.status !== 'adopted')
+        return false;
+    if (session.adoptionSource.kind !== 'adoption')
+        return false;
+    const expiresAtMs = Date.parse(session.expiresAt);
+    const nowMs = Date.parse(now ?? new Date().toISOString());
+    return Number.isFinite(expiresAtMs) && Number.isFinite(nowMs) && nowMs <= expiresAtMs;
 }
 function proxyFingerprint(receipt) {
     return capabilityFingerprint(receipt.receiptId, 'capability');

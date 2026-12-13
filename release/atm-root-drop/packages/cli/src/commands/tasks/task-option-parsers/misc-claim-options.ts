@@ -266,7 +266,7 @@ export function parseClaimLifecycleOptions(action: 'claim' | 'renew' | 'release'
       continue;
     }
     if (arg === '--files') {
-      options.files = requireValue(argv, index, '--files').split(',').map((entry) => normalizeRelativePath(entry)).filter(Boolean);
+      options.files = [...options.files, ...requireValue(argv, index, '--files').split(',').map((entry) => normalizeRelativePath(entry)).filter(Boolean)];
       index += 1;
       continue;
     }

@@ -1,9 +1,9 @@
 {
   "schemaId": "atm.runtimeBuildIdentity.v1",
-  "sourceCommit": "f755b2561e95644c75724ca9e1c398236e22e238",
-  "sourceDigest": "7697e3ca40a29394e3ab074e62e8bd4e660c9eed2daf1b7c72b4ef77ae23fe1d",
+  "sourceCommit": "4679385e62c16efa233e62a00108723d955eb081",
+  "sourceDigest": "75204daf5e327bc6db8605d87dfba29675170180a4ec9065a038cf77181ae8d1",
   "packageName": "@ai-atomic-framework/cli",
-  "version": "0.1.38",
+  "version": "0.1.44",
   "files": [
     {
       "path": "_vendor/agent-pack-claude-code/dist/index.d.ts",
@@ -1892,6 +1892,14 @@
     {
       "path": "_vendor/core/dist/governance/operation-cleanup-contract.js",
       "sha256": "d7da82714d55ffbcd02ff50f12e2de14e2319b5d731d47afcc169fb354410c42"
+    },
+    {
+      "path": "_vendor/core/dist/governance/runner-artifact-policy.d.ts",
+      "sha256": "21fcf08f19c7e2a5e8cffd2df78a13cc58300cf228a17112f6ddfd860b9de48e"
+    },
+    {
+      "path": "_vendor/core/dist/governance/runner-artifact-policy.js",
+      "sha256": "3841b088bb3a90a4bd3f705f11a4be92dc0098e58c7c217e87b30f18fe1a3754"
     },
     {
       "path": "_vendor/core/dist/governance/scope-lock.d.ts",
@@ -3887,15 +3895,15 @@
     },
     {
       "path": "_vendor/plugin-governance-local/dist/stores.js",
-      "sha256": "0ec5ef85c89d41873fc01072c355527bc98312401daf6c6b95ea16ee2d368a9b"
+      "sha256": "2978d6116780d0a3f08164a901e1a27ca46ac01dd84a58574e053b8889c50d69"
     },
     {
       "path": "_vendor/plugin-governance-local/dist/stores/helpers.d.ts",
-      "sha256": "6cb13cdd287debd95a1e8ff327b6e4d5f9cb8949cc417ddbba83d1addc40cf95"
+      "sha256": "671fc13dfd489671d10a370d56757ffead64ca411937c2510aeac993f0283f8f"
     },
     {
       "path": "_vendor/plugin-governance-local/dist/stores/helpers.js",
-      "sha256": "17fc23dd111e7655eb6d259776d5bd0f39fceb6cc2f691bd04fe6b5d75708681"
+      "sha256": "2b52e0cd2c8307f34547f166f88536d84e4b59dc22d1545c44294b88f708316f"
     },
     {
       "path": "_vendor/plugin-governance-local/dist/versioning.d.ts",
@@ -4199,7 +4207,7 @@
     },
     {
       "path": "atm.js",
-      "sha256": "1bf1e67f87e3be813cf0357c32ec33a47b8ab4bcd0971db01b68400872894df4"
+      "sha256": "9c5dbc06c16c3e68b8c087a0c16d67de896d1e7ce2e61a3e8a644b10f852e051"
     },
     {
       "path": "atm.mjs",
@@ -4735,7 +4743,7 @@
     },
     {
       "path": "commands/command-specs/taskflow.spec.js",
-      "sha256": "4c739b7204091bc5e1b7fc0557529f3529120df2c0389a6b173fb78b7eefffeb"
+      "sha256": "14a8f2e8ca5bfe1301bb46f3904ffb39a4e739202badcd23329ca5693011f90f"
     },
     {
       "path": "commands/command-specs/tasks.spec.js",
@@ -4971,7 +4979,7 @@
     },
     {
       "path": "commands/framework-development/closure-packet-schema/implementation.js",
-      "sha256": "1187fcf819261d96c1b8f55968012e56a388a067c9adc23296bc71b829679c12"
+      "sha256": "0ebbb1d1de621000200e1baf5e31a0db8ea991c6e175a73a07cbf26ccc20c994"
     },
     {
       "path": "commands/framework-development/closure-packet/diagnostics.js",
@@ -5115,7 +5123,7 @@
     },
     {
       "path": "commands/git-governance/implementation/commit-bundle-resolution.js",
-      "sha256": "fc965bf92352d679223333f805d8dccfbd8b1643f01bd4eff6a8a41ebffba4fc"
+      "sha256": "e79ea1887b1fde8e4c8c0cebb89c5324eaa0b1c4406b0631a11a0d781eced3cf"
     },
     {
       "path": "commands/git-governance/implementation/commit-bundle-selection.js",
@@ -5140,6 +5148,10 @@
     {
       "path": "commands/git-governance/implementation/commit-task-scoped-branch.js",
       "sha256": "732b83c48455c3ace17a212f7c12e9db7dd60cdad19ac19c93a102a5f87ce695"
+    },
+    {
+      "path": "commands/git-governance/implementation/declared-durable-atm-deliverable.js",
+      "sha256": "d18cb08e8c34431ec111b5e19bf3a73cbb1818bc003588c2cb71dd27a367bef0"
     },
     {
       "path": "commands/git-governance/implementation/dry-run-purity.js",
@@ -5299,7 +5311,7 @@
     },
     {
       "path": "commands/git-worktree-readiness.js",
-      "sha256": "35c45127e5635770857eedd18055dea6199a257d1973286205a017334ab63062"
+      "sha256": "028c62ee08d8b6bba8976aa3e79266903bd1ef60ace4830a53e4d4e9a6e0c38a"
     },
     {
       "path": "commands/git.js",
@@ -5455,7 +5467,7 @@
     },
     {
       "path": "commands/integration-hooks/implementation.js",
-      "sha256": "17e97a8e1b8be33524171a1b962186365fc6fde43c6c9aa1f4e4e557501479bd"
+      "sha256": "b274da7c64f9aaed4769f9e4cc6c64c7b8ddbeed832b18696425b3016fd059e2"
     },
     {
       "path": "commands/integration.js",
@@ -5487,7 +5499,7 @@
     },
     {
       "path": "commands/integration/run.js",
-      "sha256": "b0895acaa48ef36524cec896b6ace3b5089e96f073d90ada4e2c45208400dcb2"
+      "sha256": "7ab8f5ec78ee72c386d5c6a26761bdc5e34673fde08c65f4030b40d4e8c6678f"
     },
     {
       "path": "commands/integration/safe-hooks.js",
@@ -5543,7 +5555,7 @@
     },
     {
       "path": "commands/lane-session/capability-authority.js",
-      "sha256": "01f27153b2900d7a850113e9da73ccf33f08a3f6137d88a474ca5c6e5865e443"
+      "sha256": "155ed4349b4720b672a9c02eb06a7e92ff2abcc91fff19a62aed054eb4ea96d0"
     },
     {
       "path": "commands/lane-session/events.js",
@@ -6023,7 +6035,7 @@
     },
     {
       "path": "commands/shared/option-and-file-tools.js",
-      "sha256": "e18a5ecf793cf5119d6ad0e5d3a901c0c8b3c09f720bdb636c51105412e53c9d"
+      "sha256": "f66223d484e5e31301dc0c7e2aa0a99da9dbe72566834d83184587b46f8b3340"
     },
     {
       "path": "commands/shared/paste-command.js",
@@ -6102,6 +6114,10 @@
       "sha256": "808f75b40b42bf91ff1c5046490e7c475ef9fdb8125edcfb4343b13cb8de46c2"
     },
     {
+      "path": "commands/taskflow/atm-deliverable-paths.js",
+      "sha256": "a66a61094e688c74dba6a5c7472853576d426b3bce992227f2e72057092d3680"
+    },
+    {
       "path": "commands/taskflow/auto-evidence-mapper.js",
       "sha256": "7cb374ef8c770af0fab4a767df883b98dcf1a46d2a2df073a2cfa928c76a76e1"
     },
@@ -6167,7 +6183,7 @@
     },
     {
       "path": "commands/taskflow/commit-bundle-assembly.js",
-      "sha256": "245e23e6736f5138857a903d6b4cb7a5e30e6fb67f9aec4c576cd11263007796"
+      "sha256": "5884d75cd590d9ef6e4a91850bc023d60ff4c9beba2ff94b144a04388f3b8dde"
     },
     {
       "path": "commands/taskflow/commit-messages.js",
@@ -6207,7 +6223,7 @@
     },
     {
       "path": "commands/taskflow/implementation.js",
-      "sha256": "4f9e774f26cbeefcd609b964808890dd338f85dca1bfdf98545c3c6faa1a875b"
+      "sha256": "fe44a63010b763b5a3d9edd566933cb8a67cf1b75888ced26e65cb4203a43283"
     },
     {
       "path": "commands/taskflow/markdown-paths.js",
@@ -6235,7 +6251,7 @@
     },
     {
       "path": "commands/taskflow/task-scope.js",
-      "sha256": "6337662fc9bd540af33b0d5f376addf220754305f4eeaa8eee7be188cd816ede"
+      "sha256": "a7df48ebc6ab0dbfbd94f701fcd4bdd422013d62df88cbc26fd3eaadbf1a4792"
     },
     {
       "path": "commands/taskflow/telemetry-obligation-close-gate.js",
@@ -6283,7 +6299,7 @@
     },
     {
       "path": "commands/tasks/claim-work-admission.js",
-      "sha256": "e68057cbdda3de4a82460adee3edf5d0a3ba14b1729ef875325266418217f361"
+      "sha256": "5261e7bf61f6c7b78fb63a4da4ef41e9c4be5b6d75dc0e073ebecdfe8f18da0d"
     },
     {
       "path": "commands/tasks/close-governance.js",
@@ -6619,7 +6635,7 @@
     },
     {
       "path": "commands/tasks/task-option-parsers/misc-claim-options.js",
-      "sha256": "1b99fa19aa8dd3a9a634c5a4bb2fa697fd658941cd01c52f7a9aa6aeef533565"
+      "sha256": "fa9b328c8c5d414540018cfbd7b02eebf1405148075dbd8de9b4e4bd0e8ca415"
     },
     {
       "path": "commands/tasks/task-option-parsers/scope-options.js",
@@ -7150,5 +7166,5 @@
       "sha256": "ffc21db09c612133c13a305b5b7f590d4b689cd0f64f46ba9180591fc070db3c"
     }
   ],
-  "buildId": "44b92074b0411737b472db3ad5f99d7bdd3226814b31b1bffc3ed5d641d35dbd"
+  "buildId": "78908de1762c4da4828eb56d79b79c5fbf45a7ea9ee1239679d4002c183c2c2f"
 }

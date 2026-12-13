@@ -1,0 +1,19 @@
+{
+  "schemaId": "atm.ciLanes.v1",
+  "specVersion": "0.1.0",
+  "defaultLane": "full",
+  "notes": "Data table for scripts/ci-classify-lane.ts. A pull request takes the docs lane only when it changes at least one file and every changed file matches an allow glob and no deny glob. Anything else, any classifier error, and every push or scheduled run takes the full lane. Design: docs/governance/ci-acceleration-design.md.",
+  "docs": {
+    "allow": [
+      "docs/**/*.md",
+      "docs/*.md",
+      "*.md",
+      "docs/governance/atm-bug-and-optimization-backlog.items/*.json"
+    ],
+    "deny": [
+      "AGENTS.md",
+      "docs/ERROR_CODES.md",
+      "docs/governance/ci-lanes.json"
+    ]
+  }
+}

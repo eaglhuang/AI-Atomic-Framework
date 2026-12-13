@@ -25,7 +25,9 @@ export async function runIntegration(argv: string[]) {
   }
   if (argv[0] === 'hook') {
     const hooks = await loadIntegrationHooks();
-    return hooks.runIntegrationHookInvocation(argv.slice(1));
+    const hookArgv = argv.slice(1);
+    const stdinPayload = await hooks.readHookInvocationStdinPayload(hookArgv);
+    return hooks.runIntegrationHookInvocation(hookArgv, { stdinPayload });
   }
   const parsed = parseArgsForCommand(spec, argv);
   const [action = 'list', adapterId, maybeHookAdapterId] = parsed.positional;

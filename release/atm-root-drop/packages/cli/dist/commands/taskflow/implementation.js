@@ -22,6 +22,7 @@ import { canResolveHostOpenerPolicy, resolveHostOpenerPolicyDecision } from './h
 import { buildTaskflowClosePreflight, inspectPlanningAuthorityDelivery, preflightBlockersToWriteReadinessBlockers } from './close-preflight.js';
 import { withTaskflowOperatorLane } from '../emergency/context.js';
 import { isRunnerSyncRequired } from '../framework-development.js';
+import { loadRunnerArtifactPolicy, runnerPublicationRequiredByPolicy } from '../../_vendor/core/dist/governance/runner-artifact-policy.js';
 import { inspectRunnerSyncAdmission } from '../framework-development/runner-sync-admission.js';
 import { buildTaskflowCloseWriteReadinessHint, prioritizeSharedHistoricalDeliveryBlockers } from './write-readiness.js';
 import { resolveTaskflowDeclaredFiles } from './task-scope.js';
@@ -386,7 +387,7 @@ function resolveTaskflowOpenOutputRoot(input) {
         return input.cwd;
     return resolveProfileRepoRoot(input.profilePath, input.cwd);
 }
-function csvOption(value) { return String(value ?? '').split(',').map((entry) => entry.trim()).filter(Boolean); } /** The framework card template names the framework repository, so any other repository gets a repository-neutral card named after the profile's ownerRepo. ATM's built-in opener also requires the opening actor to declare the card's scope and validators because the card is the delivery contract. */
+function csvOption(value) { return (Array.isArray(value) ? value : [value]).flatMap((item) => String(item ?? '').split(',')).map((entry) => entry.trim()).filter(Boolean); } /** The framework card template names the framework repository, so any other repository gets a repository-neutral card named after the profile's ownerRepo. ATM's built-in opener also requires the opening actor to declare the card's scope and validators because the card is the delivery contract. */
 function builtinOpenerCardFields(input) { const options = input.parsed.options; const builtin = input.delegationContract.openerPath === BUILTIN_TASKFLOW_OPENER; if (!builtin && (options.template || isFrameworkRepository(input.cwd)))
     return { templateKey: input.template }; const scopePaths = csvOption(options.scopePath).map((entry) => entry.replace(/\\/g, '/').replace(/^\.\//, '')); const validators = csvOption(options.validator); const owner = String(options.actor ?? process.env.ATM_ACTOR_ID ?? '').trim(); /* Name only the flags actually missing: the old text always listed --scope-path and --validator, even when only --actor was absent. */ /* Name only the flags actually missing: the old text always listed --scope-path and --validator, even when only --actor was absent. */ const missingFlags = [...(!owner ? ['--actor'] : []), ...(scopePaths.length === 0 ? ['--scope-path'] : []), ...(validators.length === 0 ? ['--validator'] : [])]; if (builtin && missingFlags.length > 0) {
     throw new CliError('ATM_CLI_USAGE', `taskflow open --write with the built-in opener is missing ${missingFlags.join(', ')}. The task card is the delivery contract: --actor names its owner, --scope-path the files it may change, and --validator the commands that prove it.`, { exitCode: 2, details: { missingFlags: missingFlags.map((flag) => flag.split(' ')[0]), requiredFlags: ['--actor', '--scope-path', '--validator'], optionalFlags: ['--goal'] } });
@@ -466,10 +467,11 @@ async function runTaskflowClosePrepared(parsed, cwd, surface = 'close') {
     const rawHistoricalClosePreflight = buildTaskflowClosePreflight({ cwd, taskId, actorId: actorId || '<actor>', taskDocument, previewCommitBundle, historicalDeliveryRefs, deferForeignStaged, deferGovernanceDirty, waiverOutOfScopeDelivery: waiver.waiverOutOfScopeDelivery, waiverReason: waiver.waiverReason });
     let writeReadinessHint = buildTaskflowCloseWriteReadinessHint({ cwd, taskId, actorId, taskDocument, declaredFiles, closebackPlan, previewCommitBundle,
         historicalDeliveryRefs, deferForeignStaged, waiverOutOfScopeDelivery: waiver.waiverOutOfScopeDelivery, waiverReason: waiver.waiverReason, planningAuthorityDeliveryGate });
-    const runnerGateEvidence = buildTaskflowRunnerGateDecision(uniqueSorted([...declaredFiles, ...previewCommitBundle.targetDeliveryFiles, ...previewCommitBundle.targetGovernanceFiles]));
+    const runnerGateFiles = uniqueSorted([...declaredFiles, ...previewCommitBundle.targetDeliveryFiles, ...previewCommitBundle.targetGovernanceFiles]);
+    const runnerGateEvidence = buildTaskflowRunnerGateDecision(runnerGateFiles);
     const runnerReceiptPublicationClosure = inspectRunnerReceiptPublicationClosure({ cwd, taskId });
     const historicalClosePreflight = applyRunnerReceiptPublicationClosureDirtyException({ taskId, preflight: rawHistoricalClosePreflight, closure: runnerReceiptPublicationClosure });
-    const runnerPublicationRequired = isRunnerSyncRequired(cwd) && runnerGateEvidence.runnerGateDecision === 'required' && runnerReceiptPublicationClosure.status !== 'accepted';
+    const runnerPublicationRequired = isRunnerSyncRequired(cwd) && runnerPublicationRequiredByPolicy(loadRunnerArtifactPolicy(cwd), runnerGateFiles, runnerGateEvidence.runnerGateDecision === 'required') && runnerReceiptPublicationClosure.status !== 'accepted';
     const nonRunnerBlockers = [...writeReadinessHint.blockers, ...preflightBlockersToWriteReadinessBlockers(historicalClosePreflight)];
     let closePublicationQueue = null;
     if (writeRequested && runnerPublicationRequired && nonRunnerBlockers.length === 0) {

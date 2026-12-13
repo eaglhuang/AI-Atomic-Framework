@@ -13,7 +13,8 @@ import { loadTaskDocumentOrThrow } from '../tasks/public-surface.js';
 import { assertCloseWindowStagingAllowed, readCloseWindowStagedIndexLockReport } from '../tasks/close-window-lock.js';
 import { validateStrictPathHeuristic } from '../tasks/task-import-validators.js';
 import { listCurrentTaskCloseEvidenceFiles } from './current-task-close-evidence.js';
-import { resolveTaskflowDeclaredFiles, resolveTaskflowEffectiveDeliverables } from './task-scope.js';
+import { resolveTaskflowDeclaredFiles, resolveTaskflowEffectiveDeliverables, resolveTaskflowPlanningOwnedDeliverables } from './task-scope.js';
+import { isTaskflowDeliverableEligiblePath } from './atm-deliverable-paths.js';
 import { listTaskOwnedProtectedOverrideAuditFiles, resolveActorGitIdentityForCommit } from '../git-governance.js';
 import { resolveCommitLaneSessionId } from '../git-governance/implementation.js';
 import { resolveActorWorkSession } from '../actor-session.js';
@@ -146,12 +147,12 @@ function appendSealTrailers(messageText, receipt, surface, laneSessionId = null)
 }
 function extractTaskStringList(taskDocument, key) { const value = taskDocument[key]; return Array.isArray(value) ? value.map((entry) => typeof entry === 'string' ? normalizeMarkdownPathDeclaration(entry) : '').filter(Boolean) : []; }
 function isCanonicalTaskflowDeliverableCandidate(value) { const normalized = normalizeMarkdownPathDeclaration(value); if (!normalized)
-    return false; if (normalized.startsWith('.atm/'))
+    return false; if (!isTaskflowDeliverableEligiblePath(normalized))
     return false; if (/[\\/]$/.test(normalized))
     return false; if (validateStrictPathHeuristic(normalized))
     return false; return true; }
-function extractTaskflowDeliverables(taskDocument) { const explicit = uniqueSorted(extractTaskStringList(taskDocument, 'deliverables').filter(isCanonicalTaskflowDeliverableCandidate)); if (explicit.length > 0)
-    return explicit; const scopePaths = extractTaskStringList(taskDocument, 'scopePaths'); return uniqueSorted(scopePaths.filter(isCanonicalTaskflowDeliverableCandidate)); }
+function extractTaskflowDeliverables(taskDocument) { const explicit = uniqueSorted(extractTaskStringList(taskDocument, 'deliverables').filter(isCanonicalTaskflowDeliverableCandidate)); if (explicit.some((entry) => !entry.startsWith('.atm/')))
+    return explicit; const scopePaths = extractTaskStringList(taskDocument, 'scopePaths'); return uniqueSorted([...explicit, ...scopePaths.filter((entry) => isCanonicalTaskflowDeliverableCandidate(entry) && !entry.startsWith('.atm/'))]); }
 function sourcePlanPathOf(taskDocument) { const source = taskDocument.source; if (!source || typeof source !== 'object' || Array.isArray(source))
     return null; const planPath = source.planPath; return typeof planPath === 'string' && planPath.trim() ? planPath.trim() : null; }
 function taskflowPathMatches(filePath, declaredPath) { return isPathAllowedByScope(filePath, [declaredPath]); }
@@ -361,11 +362,11 @@ export function buildTaskflowCommitBundle(input) {
     const targetAllowedFiles = extractTaskStringList(taskDocument, 'targetAllowedFiles');
     const effectiveRuntimeDeliverables = [...resolveTaskflowEffectiveDeliverables(targetRepoRoot, input.taskId, taskDocument)];
     const declaredIgnoredScope = extractTaskStringList(taskDocument, 'deliverables');
-    const dirtyFiles = uniqueSorted([...getDirtyFiles(targetRepoRoot), ...listTaskDeclaredIgnoredWorktreeFiles(targetRepoRoot, declaredIgnoredScope)]);
+    const dirtyFiles = uniqueSorted([...getDirtyFiles(targetRepoRoot), ...listTaskDeclaredIgnoredWorktreeFiles(targetRepoRoot, declaredIgnoredScope).filter((file) => !file.startsWith('.atm/'))]);
     const historicalCommitted = getHistoricalCommittedFiles(targetRepoRoot, input.historicalDeliveryRefs ?? []);
     const historicalCloseback = historicalCommitted.length > 0;
     const historyOnlyCloseback = historicalCloseback && isHistoricalEvidenceOnlyScope(scopePaths);
-    let allowed = uniqueSorted([...targetAllowedFiles, ...resolveTaskflowDeclaredFiles(targetRepoRoot, input.taskId, taskDocument).filter((entry) => !entry.startsWith('.atm/'))]);
+    let allowed = uniqueSorted([...targetAllowedFiles, ...resolveTaskflowDeclaredFiles(targetRepoRoot, input.taskId, taskDocument).filter(isTaskflowDeliverableEligiblePath)]);
     if (allowed.length === 0) {
         allowed = scopePaths;
     }
@@ -389,8 +390,10 @@ export function buildTaskflowCommitBundle(input) {
         failClosedReason = directoryExpansion.failClosedReason;
     }
     const effectiveDeliverables = uniqueSorted([...(directoryExpansion.ok ? directoryExpansion.effectiveDeliverables : deliverables), ...effectiveRuntimeDeliverables]);
+    const planningForScope = resolvePlanningPath(targetRepoRoot, input.planningMirrorPath);
+    const planningOwnedDeliverables = new Set(resolveTaskflowPlanningOwnedDeliverables({ cwd: targetRepoRoot, taskDocument, planningRepoRoot: planningForScope.repoRoot, planningRelativePaths: planningForScope.relativePath ? [planningForScope.relativePath, ...(input.extraPlanningStageFiles ?? [])] : [], candidateDeliverables: effectiveDeliverables }));
     for (const del of effectiveDeliverables) {
-        const isAllowed = allowed.some((all) => taskflowPathMatches(del, all));
+        const isAllowed = allowed.some((all) => taskflowPathMatches(del, all)) || planningOwnedDeliverables.has(normalizeTaskflowRelativePath(del));
         if (!isAllowed) {
             metadataFailClosed = true;
             failClosedReason = `Task metadata error: declared deliverable "${del}" falls outside active direction lock / targetAllowedFiles.`;
@@ -403,7 +406,7 @@ export function buildTaskflowCommitBundle(input) {
         failClosedReason = 'Task metadata error: deliverables contain mixed planning-path and target-path declarations.';
     }
     for (const file of dirtyFiles) {
-        if (file.startsWith('.atm/'))
+        if (planningOwnedDeliverables.has(file) || (file.startsWith('.atm/') && !(isTaskflowDeliverableEligiblePath(file) && (effectiveDeliverables.some((del) => taskflowPathMatches(file, del)) || scopePaths.some((sp) => normalizeTaskflowRelativePath(sp) === file)))))
             continue;
         const inScope = scopePaths.some((sp) => taskflowPathMatches(file, sp));
         const isDeclared = effectiveDeliverables.some((del) => taskflowPathMatches(file, del));

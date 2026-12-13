@@ -1,0 +1,14 @@
+{
+  "schemaId": "atm.governanceBacklogItem.v1",
+  "date": "2026-12-12",
+  "repo": "AI-Atomic-Framework",
+  "type": "Bug",
+  "severity": "High",
+  "status": "Open",
+  "id": "ATM-BUG-2026-12-12-006",
+  "area": "git commit queue / orphan branch-commit lock recovery (ATM-GOV-0265 gap)",
+  "finding": "A governed git commit that times out leaves its own git-commit-queue orphan lock at .atm/runtime/locks/git-commit-queue-refs-heads-<branch>.lock. The lock's ownerPid is dead and HEAD has not moved, so the live self-heal does not clear it. atm cleanup diagnose reports 0 findings for it, and no official clearing path exists. The only workaround is to switch to a different branch name.",
+  "expectedBehavior": "An orphan git-commit-queue lock whose owner process is dead and whose branch state is unchanged is detected by cleanup diagnose and cleared through an official, receipt-backed recovery command. Timed-out commits do not leave unrecoverable residue.",
+  "evidenceOrRepro": "Trigger a governed git commit that exceeds its timeout. Afterwards the lock file .atm/runtime/locks/git-commit-queue-refs-heads-<branch>.lock remains with a dead ownerPid. Run atm cleanup diagnose and observe 0 findings. Retry the commit on the same branch and observe that it stays blocked.",
+  "followUp": "Teach cleanup diagnose to classify dead-owner git-commit-queue locks with unchanged HEAD as recoverable, and add a recovery command that clears them under INV-ATM-014 ownership and digest checks. Track this together with the self-heal headMoved requirement."
+}

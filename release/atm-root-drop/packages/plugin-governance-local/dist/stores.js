@@ -110,7 +110,7 @@ export function createLocalGovernanceStores(config) {
                     writeJsonFile(filePath, refreshed);
                     return refreshed;
                 }
-                throw createLockConflictError(workItem.workItemId, existing);
+                throw createLockConflictError(workItem.workItemId, existing, leaseEpoch);
             }
             try {
                 const descriptor = openSync(filePath, 'wx');
@@ -125,7 +125,7 @@ export function createLocalGovernanceStores(config) {
                 const errorCode = extractFsErrorCode(error);
                 if (errorCode === 'EEXIST') {
                     const existing = existsSync(filePath) ? readJsonFile(filePath) : null;
-                    throw createLockConflictError(workItem.workItemId, existing);
+                    throw createLockConflictError(workItem.workItemId, existing, leaseEpoch);
                 }
                 throw error;
             }

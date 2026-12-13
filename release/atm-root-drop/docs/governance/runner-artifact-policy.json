@@ -1,0 +1,24 @@
+{
+  "schemaId": "atm.runnerArtifactPolicy.v1",
+  "specVersion": "0.1.0",
+  "mode": "strict",
+  "modes": {
+    "strict": "Every PR must carry a sealed rebuild; the committed dist must equal a fresh build (current behavior).",
+    "transition": "Both flows are accepted: a PR may carry a sealed rebuild or be source-only.",
+    "source-only": "PRs change sources only; artifacts change only in release-sync commits."
+  },
+  "pathClasses": {
+    "artifact": [
+      "packages/cli/dist/**",
+      "release/atm-onefile/**",
+      "release/atm-root-drop/**"
+    ],
+    "source": [
+      "packages/*/src/**",
+      "scripts/**",
+      "schemas/**",
+      "templates/**"
+    ]
+  },
+  "notes": "Design: docs/governance/source-only-pr-runner-rebuild-design.md. Missing, invalid or unknown-mode policy is treated as strict."
+}

@@ -1,0 +1,14 @@
+{
+  "schemaId": "atm.governanceBacklogItem.v1",
+  "date": "2026-12-12",
+  "repo": "AI-Atomic-Framework",
+  "type": "Bug",
+  "severity": "Medium",
+  "status": "Fix in review (PR #506)",
+  "id": "ATM-BUG-2026-12-12-003",
+  "area": "git commit --auto-stage / .atm/runtime/pinned-runner.json omitted",
+  "finding": "git commit --auto-stage does not stage the modified .atm/runtime/pinned-runner.json. The candidate set is resolved in task-scope-staging.ts, which filters out this runtime path, so the file has to be added by hand before the governed commit accepts it.",
+  "expectedBehavior": "--auto-stage stages every modified file covered by the active claim or ticket, including pinned-runner.json, or reports each skipped path explicitly.",
+  "evidenceOrRepro": "Modify .atm/runtime/pinned-runner.json under an active claim and run git commit --auto-stage; the file is not staged. Related to ATM-BUG-2026-12-11-002, whose remaining follow-up names this seam. A worktree on branch fix/auto-stage-durable-atm-deliverables exists locally; its status is not verified by this record.",
+  "followUp": "Fix the candidate filter in git-governance/implementation/task-scope-staging.ts so durable runtime paths covered by the claim are staged, and add a regression test for pinned-runner.json."
+}

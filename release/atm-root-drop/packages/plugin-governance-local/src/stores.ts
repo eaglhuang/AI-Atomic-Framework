@@ -195,7 +195,7 @@ export function createLocalGovernanceStores(config: LocalGovernanceConfig): Gove
           writeJsonFile(filePath, refreshed);
           return refreshed;
         }
-        throw createLockConflictError(workItem.workItemId, existing);
+        throw createLockConflictError(workItem.workItemId, existing, leaseEpoch);
       }
       try {
         const descriptor = openSync(filePath, 'wx');
@@ -208,7 +208,7 @@ export function createLocalGovernanceStores(config: LocalGovernanceConfig): Gove
         const errorCode = extractFsErrorCode(error);
         if (errorCode === 'EEXIST') {
           const existing = existsSync(filePath) ? readJsonFile(filePath) as Record<string, unknown> : null;
-          throw createLockConflictError(workItem.workItemId, existing);
+          throw createLockConflictError(workItem.workItemId, existing, leaseEpoch);
         }
         throw error;
       }

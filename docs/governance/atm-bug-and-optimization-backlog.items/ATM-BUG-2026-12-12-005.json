@@ -1,0 +1,14 @@
+{
+  "schemaId": "atm.governanceBacklogItem.v1",
+  "date": "2026-12-12",
+  "repo": "AI-Atomic-Framework",
+  "type": "Bug",
+  "severity": "Medium",
+  "status": "Open",
+  "id": "ATM-BUG-2026-12-12-005",
+  "area": "CLI gate telemetry / per-process directory growth",
+  "finding": "Every CLI invocation, including the pre-tool hook, calls recordCommandGateTelemetry, which creates a new .atm/runtime/telemetry/gate-events/run-<pid>/ directory and writes a jsonl file into it. The main checkout has accumulated about 10113 such directories, and mkdir takes about 480ms when the machine is busy.",
+  "expectedBehavior": "Gate telemetry writes stay bounded in directory count and latency. Hook invocations do not create a per-pid directory; telemetry is aggregated into a single daily file or an equivalent bounded layout.",
+  "evidenceOrRepro": "Count entries under .atm/runtime/telemetry/gate-events/ in the main checkout (about 10113 run-<pid> directories). Time the mkdir inside recordCommandGateTelemetry while the machine is busy (about 480ms per call).",
+  "followUp": "Replace per-pid directories with a daily single-file or bounded layout, keep the hook path free of directory creation, and add a retention or rollup step for existing run-<pid> directories."
+}

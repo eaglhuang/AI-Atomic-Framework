@@ -342,7 +342,7 @@ export function parseOptions(argv: string[], commandName: string) {
         throw createUsageError(commandName, `${commandName} does not support option --files`, { invalidFlags: ['--files'] });
       }
       const raw = requireOptionValue(argv, index, '--files', commandName);
-      options.files = raw.split(',').map((entry: string) => entry.trim()).filter(Boolean);
+      options.files = [...options.files, ...raw.split(',').map((entry: string) => entry.trim()).filter(Boolean)];
       index += 1;
       continue;
     }

@@ -86,7 +86,7 @@ test('open dry-run retains explicitly supplied owner, scope and validator in its
   assert.equal(existsSync(path.join(cwd, '.atm/history/tasks')), false, 'dry-run writes no task');
 });
 
-test('all explicit open flags and repeated scalar flags survive without changing last-value-wins semantics', async t => {
+test('all explicit open flags and repeated flags survive: scalars keep last-value-wins, scope-path and validator accumulate', async t => {
   const { cwd, profilePath } = fixture(t);
   const pairs = ['--cwd', cwd, '--profile', profilePath, '--actor', 'first', '--actor', 'second',
     '--task-id', 'TASK-GOVERNED-0007', '--output', 'docs/tasks/TASK-GOVERNED-0007.task.md',
@@ -102,11 +102,11 @@ test('all explicit open flags and repeated scalar flags survive without changing
   const original = parseArgsForCommand(spec, argv).options;
   const recovered = parseArgsForCommand(spec, tokens.slice(3)).options;
   for (const key of ['cwd', 'profile', 'actor', 'taskId', 'output', 'template', 'goal', 'scopePath', 'validator', 'title', 'rosterIndex']) {
-    assert.equal(recovered[key], original[key], key);
+    assert.deepEqual(recovered[key], original[key], key);
   }
   assert.equal(recovered.actor, 'second');
-  assert.equal(recovered.scopePath, 'src/a.ts,src/b.ts');
-  assert.equal(recovered.validator, 'node tests/check.ts');
+  assert.deepEqual(recovered.scopePath, ['old.txt', 'src/a.ts,src/b.ts']);
+  assert.deepEqual(recovered.validator, ['first check', 'node tests/check.ts']);
   assert.equal(tokens.filter(value => value === '--write').length, 1);
   assert.equal(tokens.filter(value => value === '--json').length, 1);
   assert.equal(tokens.includes('--dry-run'), false);
