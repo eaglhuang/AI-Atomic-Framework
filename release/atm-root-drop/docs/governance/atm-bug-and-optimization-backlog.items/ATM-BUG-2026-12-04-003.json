@@ -1,0 +1,14 @@
+{
+  "schemaId": "atm.governanceBacklogItem.v1",
+  "id": "ATM-BUG-2026-12-04-003",
+  "date": "2026-12-04",
+  "repo": "AI-Atomic-Framework",
+  "type": "Bug",
+  "severity": "High",
+  "status": "Fixed in 0.1.36",
+  "area": "governed commit / actor git identity fallback",
+  "finding": "An actor without an ATM identity or registry record had GIT_AUTHOR_* ignored and replaced by git config, so a repo-local user.name attributed one agent's governed close commit to another while the wrapper reported success.",
+  "expectedBehavior": "commit paths follow Git precedence (GIT_AUTHOR_* before config) and report a config-derived author that differs from the actor.",
+  "evidenceOrRepro": "unavailable",
+  "followUp": "unavailable"
+}

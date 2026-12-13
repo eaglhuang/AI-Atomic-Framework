@@ -1,0 +1,14 @@
+{
+  "schemaId": "atm.governanceBacklogItem.v1",
+  "id": "ATM-BUG-2026-12-04-001",
+  "date": "2026-12-04",
+  "repo": "AI-Atomic-Framework",
+  "type": "Bug",
+  "severity": "High",
+  "status": "Fixed in 0.1.34",
+  "area": "taskflow open / adopter task card templates",
+  "finding": "An adopter repository without a taskflow profile gets template-only-fallback. Adding a profile reaches delegated-governed, but the generated card is not usable: the default aao-l2-split template hardcodes AI-Atomic-Framework as planning_repo and target_repo, and the adopter-task template writes the literal this-repository with src/main.ts placeholders. The profile ownerRepo is not passed to the generator and the written card is imported into the runtime ledger as is.",
+  "expectedBehavior": "repository identity comes from the profile, a non-framework profile does not default to the framework template, and write mode refuses placeholder scope.",
+  "evidenceOrRepro": "Reproduced in a scratch repository with a profile-only setup.",
+  "followUp": "Resolution: repository identity now comes from ownerRepo outside the framework repository; the built-in opener already refuses undeclared scope and is the supported adopter setup. Custom host-opener profiles keep sample scope when the flags are omitted."
+}
