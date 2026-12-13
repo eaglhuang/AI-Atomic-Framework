@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sealPublishedCommands } from './paste-command.js';
+import { takeProjectRootNotice } from './project-root.js';
 let outputJsonPath = null;
 let globalSummaryProjection = false;
 let globalFieldsProjection = null;
@@ -272,7 +273,9 @@ export function resolveCommandExitCode(input) {
     }
     return 1;
 }
-export function enrichCommandResult(result, options = {}) {
+export function enrichCommandResult(inputResult, options = {}) {
+    const rootNotice = takeProjectRootNotice();
+    const result = rootNotice ? { ...inputResult, messages: [...inputResult.messages, message(rootNotice.level, rootNotice.code, rootNotice.text, rootNotice.data)] } : inputResult;
     const exitCode = resolveCommandExitCode({
         ok: result.ok,
         messages: result.messages,

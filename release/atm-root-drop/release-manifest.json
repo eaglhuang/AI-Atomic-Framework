@@ -717,6 +717,7 @@
     "release/atm-root-drop/docs/governance/atm-bug-and-optimization-backlog.items/ATM-BUG-2026-12-05-002.json",
     "release/atm-root-drop/docs/governance/atm-bug-and-optimization-backlog.items/ATM-BUG-2026-12-05-003.json",
     "release/atm-root-drop/docs/governance/atm-bug-and-optimization-backlog.items/ATM-BUG-2026-12-05-004.json",
+    "release/atm-root-drop/docs/governance/atm-bug-and-optimization-backlog.items/ATM-BUG-2026-12-07-002.json",
     "release/atm-root-drop/docs/governance/atm-bug-and-optimization-backlog.items/ATM-BUG-2026-12-08-001.json",
     "release/atm-root-drop/docs/governance/atm-bug-and-optimization-backlog.items/ATM-BUG-2026-12-09-001.json",
     "release/atm-root-drop/docs/governance/atm-bug-and-optimization-backlog.items/ATM-BUG-2026-12-11-001.json",
@@ -739,6 +740,8 @@
     "release/atm-root-drop/docs/governance/behavior-taxonomy.md",
     "release/atm-root-drop/docs/governance/build-release-hygiene.md",
     "release/atm-root-drop/docs/governance/canonical-authority-snapshot-charter.md",
+    "release/atm-root-drop/docs/governance/ci-acceleration-design.md",
+    "release/atm-root-drop/docs/governance/ci-lanes.json",
     "release/atm-root-drop/docs/governance/command-surface.md",
     "release/atm-root-drop/docs/governance/docs-neutrality-policy.json",
     "release/atm-root-drop/docs/governance/downstream-adopter-governance-mapping.md",
@@ -760,6 +763,7 @@
     "release/atm-root-drop/docs/governance/no-hook-human-fallback.md",
     "release/atm-root-drop/docs/governance/parallel-governance-charter.md",
     "release/atm-root-drop/docs/governance/permission-hard-gate-matrix.md",
+    "release/atm-root-drop/docs/governance/preflight-checks.json",
     "release/atm-root-drop/docs/governance/proposals/governance-token-cost-proposals-2026-10.md",
     "release/atm-root-drop/docs/governance/proposals/review-r1-xiaodou-2026-10-21.md",
     "release/atm-root-drop/docs/governance/redteam-drift-defects.md",
@@ -5998,6 +6002,7 @@
     "release/atm-root-drop/scripts/capture-broker-evidence/types.ts",
     "release/atm-root-drop/scripts/check-encoding-touched.ts",
     "release/atm-root-drop/scripts/check-main-health.ts",
+    "release/atm-root-drop/scripts/ci-classify-lane.ts",
     "release/atm-root-drop/scripts/cleanup-historical-governance-residue.ts",
     "release/atm-root-drop/scripts/cli-test-sweep.config.json",
     "release/atm-root-drop/scripts/collect-broker-evidence.ts",
@@ -6116,6 +6121,7 @@
     "release/atm-root-drop/scripts/lib/agr-conflict-benchmark-runner.ts",
     "release/atm-root-drop/scripts/lib/atm-result-line.ts",
     "release/atm-root-drop/scripts/lib/atom-id-to-cid.ts",
+    "release/atm-root-drop/scripts/lib/ci-lane-classifier.ts",
     "release/atm-root-drop/scripts/lib/cli-json-spawn.ts",
     "release/atm-root-drop/scripts/lib/external-benchmark/adjudication.ts",
     "release/atm-root-drop/scripts/lib/external-benchmark/arm-driver.ts",
@@ -6167,6 +6173,7 @@
     "release/atm-root-drop/scripts/plan-performance-report-v3.ts",
     "release/atm-root-drop/scripts/plan-performance-report-v4.ts",
     "release/atm-root-drop/scripts/preclose-check.ts",
+    "release/atm-root-drop/scripts/preflight.ts",
     "release/atm-root-drop/scripts/pricing/parse-provider-price-page.ts",
     "release/atm-root-drop/scripts/pricing/refresh-model-prices.ts",
     "release/atm-root-drop/scripts/product-ci-burn-in-workflow-scope.json",
@@ -6818,6 +6825,7 @@
     "release/atm-root-drop/tests/cli/charter-upgrade.test.ts",
     "release/atm-root-drop/tests/cli/check-encoding-staged-deletion.test.ts",
     "release/atm-root-drop/tests/cli/ci-burn-in-evidence-collector.test.ts",
+    "release/atm-root-drop/tests/cli/ci-lane-classifier.test.ts",
     "release/atm-root-drop/tests/cli/ci-product-lane-contract.test.ts",
     "release/atm-root-drop/tests/cli/claim-adopt-unowned-wip.test.ts",
     "release/atm-root-drop/tests/cli/claim-existing-file-is-write.test.ts",
@@ -7203,6 +7211,7 @@
     "release/atm-root-drop/tests/cli/pre-team-dual-captain-e2e.test.ts",
     "release/atm-root-drop/tests/cli/pre-team-foundation-gate.test.ts",
     "release/atm-root-drop/tests/cli/preclose-check.test.ts",
+    "release/atm-root-drop/tests/cli/preflight-selection.test.ts",
     "release/atm-root-drop/tests/cli/printed-commands-carry-lane.test.ts",
     "release/atm-root-drop/tests/cli/product-ci-burn-in-schedule.test.ts",
     "release/atm-root-drop/tests/cli/product-ci-burn-in.test.ts",
@@ -7830,7 +7839,7 @@
   "copyReport": {
     "schemaId": "atm.rootDropHashCopyReport.v1",
     "copied": 0,
-    "unchanged": 7794,
+    "unchanged": 7803,
     "removed": 0
   },
   "buildMode": "full",
@@ -14010,6 +14019,15 @@
         "replaceable": true
       },
       {
+        "path": "docs/governance/atm-bug-and-optimization-backlog.items/ATM-BUG-2026-12-07-002.json",
+        "digest": "2432bc26712188eeb597ed40823e8de57791e2c2b479f0b8efce217bb0e786d5",
+        "origin": "source",
+        "inputPaths": [
+          "docs/governance/atm-bug-and-optimization-backlog.items/ATM-BUG-2026-12-07-002.json"
+        ],
+        "replaceable": true
+      },
+      {
         "path": "docs/governance/atm-bug-and-optimization-backlog.items/ATM-BUG-2026-12-08-001.json",
         "digest": "598fc3f4bf2d1438d9522f0e04e1e6a9ed3afba0a6598e89cddb5f58a7a89874",
         "origin": "source",
@@ -14137,7 +14155,7 @@
       },
       {
         "path": "docs/governance/atm-bug-and-optimization-backlog.md",
-        "digest": "c6c533dfa1fff38b472c6d3607ffada4318d1552fcb97f4acb10e7b15b612852",
+        "digest": "9b8be88bdce3e351b23b80310dd8f17b00646f2e35a694d1d55f412e21a76a55",
         "origin": "source",
         "inputPaths": [
           "docs/governance/atm-bug-and-optimization-backlog.md"
@@ -14204,6 +14222,24 @@
         "origin": "source",
         "inputPaths": [
           "docs/governance/canonical-authority-snapshot-charter.md"
+        ],
+        "replaceable": true
+      },
+      {
+        "path": "docs/governance/ci-acceleration-design.md",
+        "digest": "93b4b1e211996fc9f805194165e4c8aaf0f30790b3c5f390f311c74d20a3c25e",
+        "origin": "source",
+        "inputPaths": [
+          "docs/governance/ci-acceleration-design.md"
+        ],
+        "replaceable": true
+      },
+      {
+        "path": "docs/governance/ci-lanes.json",
+        "digest": "77fa70c5fb3b0bb1d153dbb8fc4bc0633035610f3b55abb83894128dd9b94ff6",
+        "origin": "source",
+        "inputPaths": [
+          "docs/governance/ci-lanes.json"
         ],
         "replaceable": true
       },
@@ -14393,6 +14429,15 @@
         "origin": "source",
         "inputPaths": [
           "docs/governance/permission-hard-gate-matrix.md"
+        ],
+        "replaceable": true
+      },
+      {
+        "path": "docs/governance/preflight-checks.json",
+        "digest": "a10a2367441aa9af88cfcca393044a45442db8c2e6ef7402584eb9969ddcf603",
+        "origin": "source",
+        "inputPaths": [
+          "docs/governance/preflight-checks.json"
         ],
         "replaceable": true
       },
@@ -19087,7 +19132,7 @@
       },
       {
         "path": "package.json",
-        "digest": "dd44858b82b9c810d2684941afa623a4b45334a2cf70f3e4d81725c7d951eba8",
+        "digest": "07c42dd767dec73c19bb790e4f2150b415def0ab3f813afc36003d41b42b5533",
         "origin": "source",
         "inputPaths": [
           "package.json"
@@ -29140,7 +29185,7 @@
       },
       {
         "path": "packages/cli/dist/build-identity.json",
-        "digest": "a73709e654018735ed51ed8094ee1570e442e9f10606dd8c0fa7e2778d48d8a1",
+        "digest": "5c93e5d146d66b2a156f4edeb9a6a5b83c8dd52ccbafdb70822549f56c4834e0",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/build-identity.json"
@@ -33262,7 +33307,7 @@
       },
       {
         "path": "packages/cli/dist/commands/shared/project-root.js",
-        "digest": "95d18415a9044698fd07850cf0311c706cfa34699f615150d137e8fa1c428fa8",
+        "digest": "b1c120f1891cde19ee180ffcfda394c10fba92143b1f2df086b53afb6127d794",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/commands/shared/project-root.js"
@@ -33271,7 +33316,7 @@
       },
       {
         "path": "packages/cli/dist/commands/shared/result-core.js",
-        "digest": "4620e808a19c3f053f9fe747ee0ba3cbe482a743c24849775a089367a8da3434",
+        "digest": "53c3d43e76dc50ef106af34d2aa2efadc3a513058f2b5e2e2e80adee258dd8bd",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/commands/shared/result-core.js"
@@ -35422,7 +35467,7 @@
       },
       {
         "path": "packages/cli/dist/npm-runtime/build-identity.json",
-        "digest": "437ec292eed34a6235880f7e7b1d24d516cd83ece8f4827f2bc01453e65fd4db",
+        "digest": "6e35a3260d2f840303b6129ade5b00669e9705a29b7897819d5483cd8452fb77",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/npm-runtime/build-identity.json"
@@ -36151,7 +36196,7 @@
       },
       {
         "path": "packages/cli/dist/npm-runtime/manifest.json",
-        "digest": "2ad52141db04b0ef3fd1c6ca74d090e99cafcd2fd08e9a39a490172170053f33",
+        "digest": "49a8b0f392ef921011f3a687d522d82afec730842bba85abe434dcaa751888b0",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/npm-runtime/manifest.json"
@@ -36160,7 +36205,7 @@
       },
       {
         "path": "packages/cli/dist/npm-runtime/runtime.mjs",
-        "digest": "a3165ac78198eaf51f4b546d5c1cd82172e71ff9ee48c640a05228506286e91b",
+        "digest": "ce19744e7fdca33df5a92a07ed17cbbe956f427e520ce51cbef3e205dbfa9eb2",
         "origin": "source",
         "inputPaths": [
           "packages/cli/dist/npm-runtime/runtime.mjs"
@@ -41479,7 +41524,7 @@
       },
       {
         "path": "packages/cli/src/commands/shared/project-root.ts",
-        "digest": "95e9970a1338712cb1c9070456a01f5bdba5343709c0fa8da21bc2cb51735661",
+        "digest": "9de5ab1617f12038b219ed8be43e36c44a111b13ef06738c07529f177fc34377",
         "origin": "source",
         "inputPaths": [
           "packages/cli/src/commands/shared/project-root.ts"
@@ -41488,7 +41533,7 @@
       },
       {
         "path": "packages/cli/src/commands/shared/result-core.ts",
-        "digest": "557eaa2682653e09acd8a6573722769b8c11454c99b067e8b3127109f6a4d5fb",
+        "digest": "eef80c5f1e7296f9ba43a08454b4bc2b4449842f4034f0aba4b428fb4c17b1b3",
         "origin": "source",
         "inputPaths": [
           "packages/cli/src/commands/shared/result-core.ts"
@@ -55987,7 +56032,7 @@
       },
       {
         "path": "packages/create-atm/dist/build-identity.json",
-        "digest": "2e03771eb754b893cb0584eaf09289c2748b353997972dc77930bc8b41d5208c",
+        "digest": "0619d39cc067c38138f705351a4f5e0ea811369d78bb7601499e8b68915d3706",
         "origin": "source",
         "inputPaths": [
           "packages/create-atm/dist/build-identity.json"
@@ -61530,6 +61575,15 @@
         "replaceable": true
       },
       {
+        "path": "scripts/ci-classify-lane.ts",
+        "digest": "80b11e389395464f19a538bf5f222f66d2c5780f0359032c5bf9f04ab2c91683",
+        "origin": "source",
+        "inputPaths": [
+          "scripts/ci-classify-lane.ts"
+        ],
+        "replaceable": true
+      },
+      {
         "path": "scripts/cleanup-historical-governance-residue.ts",
         "digest": "71f3f8dde34b9350ae57341e80b9a074fd4ad81ce4a4b9054856df9ebc1bfe47",
         "origin": "source",
@@ -62592,6 +62646,15 @@
         "replaceable": true
       },
       {
+        "path": "scripts/lib/ci-lane-classifier.ts",
+        "digest": "60705cf63b2306ff335fa9091cd539fde56201b323fb6375d73bff4237c97726",
+        "origin": "source",
+        "inputPaths": [
+          "scripts/lib/ci-lane-classifier.ts"
+        ],
+        "replaceable": true
+      },
+      {
         "path": "scripts/lib/cli-json-spawn.ts",
         "digest": "cbb9e185ad480fd89f2d039e2f5969dc4d9cdb03eeff77f2b46aef3b2824f7ec",
         "origin": "source",
@@ -63047,6 +63110,15 @@
         "origin": "source",
         "inputPaths": [
           "scripts/preclose-check.ts"
+        ],
+        "replaceable": true
+      },
+      {
+        "path": "scripts/preflight.ts",
+        "digest": "a1009b0a9908a1672f2e6726ad855c06c5110e662840d105599c6c1661c4471d",
+        "origin": "source",
+        "inputPaths": [
+          "scripts/preflight.ts"
         ],
         "replaceable": true
       },
@@ -68910,6 +68982,15 @@
         "replaceable": true
       },
       {
+        "path": "tests/cli/ci-lane-classifier.test.ts",
+        "digest": "f42ad1e6e074a952d3e36e1d748771c2df193d30f2d12571d0c1a585e038827a",
+        "origin": "source",
+        "inputPaths": [
+          "tests/cli/ci-lane-classifier.test.ts"
+        ],
+        "replaceable": true
+      },
+      {
         "path": "tests/cli/ci-product-lane-contract.test.ts",
         "digest": "25e6cd2c104e34dd9012875c0df9cc5e90a98ea0c35fc16bf4f3f2058e4fa734",
         "origin": "source",
@@ -72375,6 +72456,15 @@
         "replaceable": true
       },
       {
+        "path": "tests/cli/preflight-selection.test.ts",
+        "digest": "435ef742464768798032359f87ca3c1e5906c8502dc022aa0bf9bd64b265cb23",
+        "origin": "source",
+        "inputPaths": [
+          "tests/cli/preflight-selection.test.ts"
+        ],
+        "replaceable": true
+      },
+      {
         "path": "tests/cli/printed-commands-carry-lane.test.ts",
         "digest": "063e231bef2b4352fa50aa4cf90863974d3fa79aadfeae655bae8382c7250bac",
         "origin": "source",
@@ -73600,7 +73690,7 @@
       },
       {
         "path": "tests/cli/subdirectory-runs-from-project-root.test.ts",
-        "digest": "26c0288fac26eb9200720e1bdeac42440032a83e15baadbbddcc6f35c855dfee",
+        "digest": "5ba72520adb79b7cfe378ae18f57070e71dfc48979643a19d6ce75218b49c200",
         "origin": "source",
         "inputPaths": [
           "tests/cli/subdirectory-runs-from-project-root.test.ts"
@@ -77982,7 +78072,7 @@
         "replaceable": true
       }
     ],
-    "treeDigest": "sha256:211995c49e93a450c84ce982203824673ada78dbb3d7c68c3a0b99600b61ef55"
+    "treeDigest": "sha256:4e14dcd97df3fa66d377647677a837297b0dc9681d076e7b23c6d63f2dd32c44"
   },
   "runnerSourceSeal": {
     "schemaId": "atm.runnerSourceSeal.v1",
@@ -79656,7 +79746,7 @@
       "tsconfig.build.json",
       "tsconfig.json"
     ],
-    "digest": "sha256:ff9a2f9fcb6de51c6ad5694091f897d01e26ad843627d4c0a0b0ab5643610532"
+    "digest": "sha256:a161d26d064a468cde1fbfa15bd2755a8ee76298243b20572ff106acec5cf7d8"
   },
   "stagingContract": {
     "schemaId": "atm.generatedArtifactStaging.v1",
@@ -80347,6 +80437,7 @@
       "release/atm-root-drop/docs/governance/atm-bug-and-optimization-backlog.items/ATM-BUG-2026-12-05-002.json",
       "release/atm-root-drop/docs/governance/atm-bug-and-optimization-backlog.items/ATM-BUG-2026-12-05-003.json",
       "release/atm-root-drop/docs/governance/atm-bug-and-optimization-backlog.items/ATM-BUG-2026-12-05-004.json",
+      "release/atm-root-drop/docs/governance/atm-bug-and-optimization-backlog.items/ATM-BUG-2026-12-07-002.json",
       "release/atm-root-drop/docs/governance/atm-bug-and-optimization-backlog.items/ATM-BUG-2026-12-08-001.json",
       "release/atm-root-drop/docs/governance/atm-bug-and-optimization-backlog.items/ATM-BUG-2026-12-09-001.json",
       "release/atm-root-drop/docs/governance/atm-bug-and-optimization-backlog.items/ATM-BUG-2026-12-11-001.json",
@@ -80369,6 +80460,8 @@
       "release/atm-root-drop/docs/governance/behavior-taxonomy.md",
       "release/atm-root-drop/docs/governance/build-release-hygiene.md",
       "release/atm-root-drop/docs/governance/canonical-authority-snapshot-charter.md",
+      "release/atm-root-drop/docs/governance/ci-acceleration-design.md",
+      "release/atm-root-drop/docs/governance/ci-lanes.json",
       "release/atm-root-drop/docs/governance/command-surface.md",
       "release/atm-root-drop/docs/governance/docs-neutrality-policy.json",
       "release/atm-root-drop/docs/governance/downstream-adopter-governance-mapping.md",
@@ -80390,6 +80483,7 @@
       "release/atm-root-drop/docs/governance/no-hook-human-fallback.md",
       "release/atm-root-drop/docs/governance/parallel-governance-charter.md",
       "release/atm-root-drop/docs/governance/permission-hard-gate-matrix.md",
+      "release/atm-root-drop/docs/governance/preflight-checks.json",
       "release/atm-root-drop/docs/governance/proposals/governance-token-cost-proposals-2026-10.md",
       "release/atm-root-drop/docs/governance/proposals/review-r1-xiaodou-2026-10-21.md",
       "release/atm-root-drop/docs/governance/redteam-drift-defects.md",
@@ -85628,6 +85722,7 @@
       "release/atm-root-drop/scripts/capture-broker-evidence/types.ts",
       "release/atm-root-drop/scripts/check-encoding-touched.ts",
       "release/atm-root-drop/scripts/check-main-health.ts",
+      "release/atm-root-drop/scripts/ci-classify-lane.ts",
       "release/atm-root-drop/scripts/cleanup-historical-governance-residue.ts",
       "release/atm-root-drop/scripts/cli-test-sweep.config.json",
       "release/atm-root-drop/scripts/collect-broker-evidence.ts",
@@ -85746,6 +85841,7 @@
       "release/atm-root-drop/scripts/lib/agr-conflict-benchmark-runner.ts",
       "release/atm-root-drop/scripts/lib/atm-result-line.ts",
       "release/atm-root-drop/scripts/lib/atom-id-to-cid.ts",
+      "release/atm-root-drop/scripts/lib/ci-lane-classifier.ts",
       "release/atm-root-drop/scripts/lib/cli-json-spawn.ts",
       "release/atm-root-drop/scripts/lib/external-benchmark/adjudication.ts",
       "release/atm-root-drop/scripts/lib/external-benchmark/arm-driver.ts",
@@ -85797,6 +85893,7 @@
       "release/atm-root-drop/scripts/plan-performance-report-v3.ts",
       "release/atm-root-drop/scripts/plan-performance-report-v4.ts",
       "release/atm-root-drop/scripts/preclose-check.ts",
+      "release/atm-root-drop/scripts/preflight.ts",
       "release/atm-root-drop/scripts/pricing/parse-provider-price-page.ts",
       "release/atm-root-drop/scripts/pricing/refresh-model-prices.ts",
       "release/atm-root-drop/scripts/product-ci-burn-in-workflow-scope.json",
@@ -86448,6 +86545,7 @@
       "release/atm-root-drop/tests/cli/charter-upgrade.test.ts",
       "release/atm-root-drop/tests/cli/check-encoding-staged-deletion.test.ts",
       "release/atm-root-drop/tests/cli/ci-burn-in-evidence-collector.test.ts",
+      "release/atm-root-drop/tests/cli/ci-lane-classifier.test.ts",
       "release/atm-root-drop/tests/cli/ci-product-lane-contract.test.ts",
       "release/atm-root-drop/tests/cli/claim-adopt-unowned-wip.test.ts",
       "release/atm-root-drop/tests/cli/claim-existing-file-is-write.test.ts",
@@ -86833,6 +86931,7 @@
       "release/atm-root-drop/tests/cli/pre-team-dual-captain-e2e.test.ts",
       "release/atm-root-drop/tests/cli/pre-team-foundation-gate.test.ts",
       "release/atm-root-drop/tests/cli/preclose-check.test.ts",
+      "release/atm-root-drop/tests/cli/preflight-selection.test.ts",
       "release/atm-root-drop/tests/cli/printed-commands-carry-lane.test.ts",
       "release/atm-root-drop/tests/cli/product-ci-burn-in-schedule.test.ts",
       "release/atm-root-drop/tests/cli/product-ci-burn-in.test.ts",
@@ -87462,22 +87561,22 @@
     "contractSurface": "release-manifest.json",
     "rationale": "release/atm-root-drop is generated under the repo ignore boundary; use this list instead of operator memory when staging governed release artifacts."
   },
-  "buildInputsTreeHash": "sha256:469a944ca96da99243b0edaa3f217a6e8e2287b91f54779a59d6a220a1ce724c",
-  "sealedSourceCommit": "4679385e62c16efa233e62a00108723d955eb081",
+  "buildInputsTreeHash": "sha256:f9d2d302bf8eb4df67071115e24937292454345d95025db7626f515b95e1fe3d",
+  "sealedSourceCommit": "ee0148a08847f14309e11f0e9ceacd9e92db7f16",
   "buildDecision": "fullRebuild",
   "buildDecisionReason": "build-script-change",
-  "incrementalPlanDigest": "sha256:cf2dc1f147429b1dfb587e2505bcb3e789a4ec934534b865a78912357fc92a81",
-  "tsBuildCacheDigest": "sha256:883580cbe60546060a4dd8245bbf8e7ccc60d94656cd71c8d0e0db7496b276cc",
+  "incrementalPlanDigest": "sha256:d828a1730370976344f8cecd5f8a9fb126978d550db47f046f773a59c5bbd614",
+  "tsBuildCacheDigest": "sha256:c058458cd8991b06d6f7de1700986ca08396e228132891778977aea75b765b34",
   "rawTelemetryPolicy": "gitignored-runtime-only",
   "phaseTimingsMs": {
-    "inputHashCalculation": 92,
-    "skipDecision": 120,
-    "worktreeSetup": 549973,
-    "typescriptBuild": 90522,
-    "rootDropReleaseAssembly": 132580,
-    "onefileReleaseAssembly": 115255,
-    "artifactSync": 116706,
+    "inputHashCalculation": 62,
+    "skipDecision": 83,
+    "worktreeSetup": 172045,
+    "typescriptBuild": 36977,
+    "rootDropReleaseAssembly": 48772,
+    "onefileReleaseAssembly": 48985,
+    "artifactSync": 16224,
     "cleanup": 0,
-    "totalElapsed": 1066593
+    "totalElapsed": 357302
   }
 }

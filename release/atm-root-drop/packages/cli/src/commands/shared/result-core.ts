@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sealPublishedCommands } from './paste-command.ts';
+import { takeProjectRootNotice } from './project-root.ts';
 
 let outputJsonPath: string | null = null;
 let globalSummaryProjection = false;
@@ -350,9 +351,11 @@ export function resolveCommandExitCode(input: {
 }
 
 export function enrichCommandResult(
-  result: CommandResult,
+  inputResult: CommandResult,
   options: { cliErrorExitCode?: number } = {}
 ): EnrichedCommandResult {
+  const rootNotice = takeProjectRootNotice();
+  const result = rootNotice ? { ...inputResult, messages: [...inputResult.messages, message(rootNotice.level, rootNotice.code, rootNotice.text, rootNotice.data)] } : inputResult;
   const exitCode = resolveCommandExitCode({
     ok: result.ok,
     messages: result.messages,
