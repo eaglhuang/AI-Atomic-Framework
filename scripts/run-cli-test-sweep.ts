@@ -49,6 +49,8 @@ export interface SweepBatchTrace {
 export interface SweepRunOptions {
   readonly logFile?: string;
   readonly onBatch?: (trace: SweepBatchTrace) => void;
+  /** Files per dirty check. Defaults to the whole set; one file when concurrency is 1. */
+  readonly checkpointSize?: number;
 }
 
 // 'stale-source-digest' is distinct from 'stale-assertion': the test's own
@@ -159,10 +161,11 @@ export async function runSweep(root: string, config: SweepConfig, only?: readonl
   const tests = only ?? readdirSync(testDir).filter((name) => name.endsWith('.test.ts')).sort();
   const results: TestResult[] = [];
   const concurrency = resolveSweepConcurrency(config.concurrency);
-  // Refill slots as files finish, rather than waiting for the slowest file
-  // after every handful. Checkpoint groups bound dirty attribution/retries;
-  // all workers drain before preserving writes or retrying serially.
-  const checkpointSize = concurrency === 1 ? 1 : concurrency * 8;
+  // One pool over the whole set, so no slot waits on a group boundary. Only a
+  // dirty run falls back to bounded groups to narrow attribution and retries;
+  // all workers drain before preserving writes or retrying.
+  const attributionSize = concurrency * 8;
+  const checkpointSize = concurrency === 1 ? 1 : options.checkpointSize ?? Math.max(1, tests.length);
   for (let index = 0; index < tests.length; index += checkpointSize) {
     const batch = tests.slice(index, index + checkpointSize);
     const before = worktreeState(root);
@@ -189,6 +192,10 @@ export async function runSweep(root: string, config: SweepConfig, only?: readonl
       continue;
     }
     preserveBatchChanges(root);
+    if (batch.length > attributionSize) {
+      results.push(...await runSweep(root, config, batch, { ...options, checkpointSize: attributionSize }, 'retry'));
+      continue;
+    }
     for (const test of batch) {
       const [single] = await runSweep(root, config, [test], options, 'retry');
       results.push(single);
