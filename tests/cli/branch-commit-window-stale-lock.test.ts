@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import {
   branchCommitQueueStaleSelfHealMs,
-  maybeCleanupStaleBranchCommitQueueLock
+  maybeCleanupStaleBranchCommitQueueLock,
+  withBranchCommitQueueLock
 } from '../../packages/cli/src/commands/git-governance/implementation/branch-commit-window.ts';
 
 const cwd = mkdtempSync(path.join(tmpdir(), 'atm-branch-queue-stale-lock-'));
@@ -43,6 +44,39 @@ try {
   writeLock({ actorId: 'previous-writer', ownerPid: -1, ageMs: branchCommitQueueStaleSelfHealMs - 1_000 });
   assert.equal(maybeCleanupStaleBranchCommitQueueLock({ cwd, lockPath, actorId: 'retrying-writer', currentHeadSha: headSha }), false);
   assert.equal(existsSync(lockPath), true);
+
+  // A new lock holds a complete record and no temporary file.
+  rmSync(lockPath, { recursive: true, force: true });
+  const acquire = () => withBranchCommitQueueLock(
+    { cwd, branchRef: 'refs/heads/main', branchName: 'main', actorId: 'retrying-writer', taskId: null, headShaAtAcquire: headSha, timeoutMs: 50 },
+    () => {
+      assert.deepEqual(readdirSync(lockPath), ['record.json']);
+      assert.equal(JSON.parse(readFileSync(path.join(lockPath, 'record.json'), 'utf8')).ownerPid, process.pid);
+    }
+  );
+  acquire();
+  assert.equal(existsSync(lockPath), false);
+
+  // Each blocked case names its own cause and leaves the lock in place.
+  const blockedWith = (lockState: string, message: RegExp) => {
+    assert.throws(acquire, (error: any) => {
+      assert.equal(error.code, 'ATM_GIT_COMMIT_BRANCH_QUEUE_BUSY');
+      assert.equal(error.details.lockState, lockState);
+      assert.match(error.message, message);
+      return true;
+    });
+    assert.equal(existsSync(lockPath), true);
+    rmSync(lockPath, { recursive: true, force: true });
+  };
+  writeLock({ actorId: 'previous-writer', ownerPid: exitedOwner.pid, ageMs: 60_000 });
+  blockedWith('owner-gone', /no longer running/);
+  writeLock({ actorId: 'previous-writer', ownerPid: process.pid, ageMs: branchCommitQueueStaleSelfHealMs * 2 });
+  blockedWith('owner-running', /already finalizing main/);
+  mkdirSync(lockPath, { recursive: true });
+  blockedWith('record-unreadable', /missing or unreadable record/);
+  mkdirSync(lockPath, { recursive: true });
+  writeFileSync(path.join(lockPath, 'record.json'), '{"schemaId":"atm.bran', 'utf8');
+  blockedWith('record-unreadable', /missing or unreadable record/);
 
   console.log('branch-commit-window-stale-lock.test.ts passed');
 } finally {
