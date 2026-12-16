@@ -481,10 +481,10 @@ function waitForExtractedRoot(cacheRoot) {
   throw new Error(\`Timed out waiting for ATM onefile extraction lock for payload \${payloadSha256}.\`);
 }
 
-function ensureExtractedRoot() {
+async function ensureExtractedRoot() {
   const cacheRoot = path.join(resolveCacheBaseRoot(), payloadSha256);
   const lockRoot = extractionLockRoot(cacheRoot);
-  if (isExtractedRootReady(cacheRoot)) {
+  if (await isExtractedRootReadyParallel(cacheRoot)) {
     return cacheRoot;
   }
   mkdirSync(path.dirname(cacheRoot), { recursive: true });
@@ -525,7 +525,7 @@ async function run() {
       writeFastVersionResult();
       return;
     }
-    const extractedRoot = ensureExtractedRoot();
+    const extractedRoot = await ensureExtractedRoot();
     const distEntrypoint = path.join(extractedRoot, 'packages', 'cli', 'dist', 'atm.js');
     const sourceEntrypoint = path.join(extractedRoot, 'packages', 'cli', 'src', 'atm.ts');
     const sourceCommandMarker = path.join(extractedRoot, 'packages', 'cli', 'src', 'commands', 'atomize.ts');
