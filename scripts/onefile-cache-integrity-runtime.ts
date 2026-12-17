@@ -27,5 +27,34 @@ function isExtractedRootReady(cacheRoot) {
   } catch {
     return false;
   }
+}
+import { promises as fsPromises } from 'node:fs';
+// Warm path: same checks and the same ordered digest as isExtractedRootReady; only the file reads run concurrently
+// (reading ~2k small files one by one dominates warm start on Windows). Any failure means not ready.
+async function isExtractedRootReadyParallel(cacheRoot) {
+  try {
+    const marker = JSON.parse(readFileSync(path.join(cacheRoot, '.payload-ready.json'), 'utf8'));
+    if (marker.payloadSha256 !== payloadSha256) return false;
+    const targets = cacheFilePaths.map((relativePath) => ({ relativePath, target: resolveFilePath(cacheRoot, relativePath) }));
+    const contents = new Array(targets.length);
+    let cursor = 0;
+    const worker = async () => {
+      for (;;) {
+        const index = cursor++;
+        if (index >= targets.length) return;
+        const info = await fsPromises.lstat(targets[index].target);
+        if (!info.isFile() || info.isSymbolicLink()) throw new Error('not a regular file');
+        contents[index] = await fsPromises.readFile(targets[index].target);
+      }
+    };
+    await Promise.all(Array.from({ length: 32 }, worker));
+    const digest = createHash('sha256');
+    for (let index = 0; index < targets.length; index += 1) {
+      digest.update(JSON.stringify([targets[index].relativePath, contents[index].length])).update(contents[index]);
+    }
+    return digest.digest('hex') === ${JSON.stringify(expected)};
+  } catch {
+    return false;
+  }
 }`;
 }
