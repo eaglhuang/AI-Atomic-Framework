@@ -1,5 +1,5 @@
 import { isPidAlive } from "../../../_vendor/core/dist/broker/lease-liveness.js";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, } from "node:fs";
 import path from "node:path";
 import { CliError, relativePathFrom, } from "../../shared.js";
 import { readHeadBranchRef, readHeadCommitSha } from './push-command.js';
@@ -127,6 +127,65 @@ export function maybeCleanupStaleBranchCommitQueueLock(input) {
     rmSync(input.lockPath, { recursive: true, force: true });
     return true;
 }
+// Publish the record in one step so an interrupted writer cannot leave a
+// truncated record.json, which would never be reclaimed.
+function publishBranchCommitQueueLockRecord(lockPath, record) {
+    const target = path.join(lockPath, "record.json");
+    try {
+        writeFileSync(`${target}.tmp`, `${JSON.stringify(record, null, 2)}\n`, "utf8");
+        renameSync(`${target}.tmp`, target);
+    }
+    catch (error) {
+        // This process just created the directory, so removing it frees only its own lock.
+        rmSync(lockPath, { recursive: true, force: true });
+        throw error;
+    }
+}
+// Wording only: which lock may be reclaimed is decided by
+// maybeCleanupStaleBranchCommitQueueLock.
+function describeBranchCommitQueueBlocker(lockPath, lockPathRelative, branchName) {
+    const record = readBranchCommitQueueLockRecord(lockPath);
+    const createdMs = record ? Date.parse(record.createdAt) : readModifiedMs(lockPath);
+    const lockAgeMs = Number.isFinite(createdMs) ? Math.max(0, Date.now() - createdMs) : null;
+    const ageText = lockAgeMs === null ? "unknown age" : `${Math.round(lockAgeMs / 1000)}s old`;
+    const ownerPid = record?.ownerPid ?? null;
+    const retry = "Retry the same node atm.mjs git commit command";
+    const escalate = `report ${lockPathRelative} to the repository owner; do not delete it by hand.`;
+    if (!record) {
+        return {
+            lockState: "record-unreadable",
+            ownerPid,
+            lockAgeMs,
+            message: `The ${branchName} commit lock has a missing or unreadable record (${ageText}), so its owner cannot be identified and it is not reclaimed automatically.`,
+            requiredCommand: `${retry} once; if the record is still unreadable, ${escalate}`,
+        };
+    }
+    if (isBranchCommitQueueOwnerAlive(record.ownerPid) !== true) {
+        const minutes = branchCommitQueueStaleSelfHealMs / 60_000;
+        return {
+            lockState: "owner-gone",
+            ownerPid,
+            lockAgeMs,
+            message: `The process holding the ${branchName} commit lock (PID ${ownerPid ?? "unknown"}) is no longer running. The lock (${ageText}) is reclaimed automatically once it is ${minutes} minutes old.`,
+            requiredCommand: `${retry} after the lock is ${minutes} minutes old.`,
+        };
+    }
+    return {
+        lockState: "owner-running",
+        ownerPid,
+        lockAgeMs,
+        message: `Another ATM commit is already finalizing ${branchName} (PID ${ownerPid}, lock ${ageText}); retry after the active writer finishes.`,
+        requiredCommand: `${retry} after PID ${ownerPid} finishes. If that process is not an ATM commit, ${escalate}`,
+    };
+}
+function readModifiedMs(filePath) {
+    try {
+        return statSync(filePath).mtimeMs;
+    }
+    catch {
+        return NaN;
+    }
+}
 export function withBranchCommitQueueLock(input, operation) {
     const lockPath = branchCommitQueueLockPath(input.cwd, input.branchRef);
     mkdirSync(path.dirname(lockPath), { recursive: true });
@@ -147,7 +206,7 @@ export function withBranchCommitQueueLock(input, operation) {
                 ownerPid: process.pid,
                 createdAt: new Date().toISOString(),
             };
-            writeFileSync(path.join(lockPath, "record.json"), `${JSON.stringify(record, null, 2)}\n`, "utf8");
+            publishBranchCommitQueueLockRecord(lockPath, record);
             break;
         }
         catch (error) {
@@ -168,7 +227,9 @@ export function withBranchCommitQueueLock(input, operation) {
             }
             const elapsedMs = Date.now() - startedAt;
             if (elapsedMs >= timeoutMs) {
-                throw new CliError("ATM_GIT_COMMIT_BRANCH_QUEUE_BUSY", `Another ATM commit is already finalizing ${input.branchName}; retry after the active writer finishes.`, {
+                const lockPathRelative = relativePathFrom(input.cwd, lockPath);
+                const blocker = describeBranchCommitQueueBlocker(lockPath, lockPathRelative, input.branchName);
+                throw new CliError("ATM_GIT_COMMIT_BRANCH_QUEUE_BUSY", blocker.message, {
                     exitCode: 1,
                     details: {
                         actorId: input.actorId,
@@ -177,10 +238,13 @@ export function withBranchCommitQueueLock(input, operation) {
                         branchName: input.branchName,
                         headShaAtAcquire: input.headShaAtAcquire,
                         headShaCurrent,
-                        lockPath: relativePathFrom(input.cwd, lockPath),
+                        lockPath: lockPathRelative,
+                        lockState: blocker.lockState,
+                        ownerPid: blocker.ownerPid,
+                        lockAgeMs: blocker.lockAgeMs,
                         queueLockTimeoutMs: timeoutMs,
                         retryable: true,
-                        requiredCommand: "Retry the same node atm.mjs git commit command after the active writer releases the branch queue lock.",
+                        requiredCommand: blocker.requiredCommand,
                     },
                 });
             }
