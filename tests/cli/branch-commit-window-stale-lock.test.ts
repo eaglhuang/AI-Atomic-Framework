@@ -37,7 +37,7 @@ function writeLock(input: { actorId: string; ownerPid: number; ageMs: number }):
 }
 
 try {
-  // Reclaim requires BOTH a confirmed-dead owner AND more than 24h of idleness.
+  // Reclaim requires BOTH an owner that is not alive (dead or unknown PID) AND more than 24h of idleness.
   const exitedOwner = spawnSync(process.execPath, ['--version'], { encoding: 'utf8' });
   assert.equal(exitedOwner.status, 0);
   assert.ok(exitedOwner.pid);
@@ -64,11 +64,20 @@ try {
   assert.equal(maybeCleanupStaleBranchCommitQueueLock({ cwd, lockPath, actorId: 'retrying-writer', currentHeadSha: headSha }), false);
   assert.equal(existsSync(lockPath), true);
 
-  // Owner PID unknown (liveness not confirmed) and idle over 24h: not reclaimed.
-  writeLock({ actorId: 'previous-writer', ownerPid: -1, ageMs: branchCommitQueueStaleSelfHealMs * 2 });
+  // Owner PID unknown and idle under 24h: not reclaimed.
+  writeLock({ actorId: 'previous-writer', ownerPid: -1, ageMs: branchCommitQueueStaleSelfHealMs - 1_000 });
   assert.equal(maybeCleanupStaleBranchCommitQueueLock({ cwd, lockPath, actorId: 'retrying-writer', currentHeadSha: headSha }), false);
   assert.equal(existsSync(lockPath), true);
   rmSync(lockPath, { recursive: true, force: true });
+
+  // Owner PID unknown and idle over 24h: reclaimed, with an audit record (ownerAlive null).
+  writeLock({ actorId: 'previous-writer', ownerPid: -1, ageMs: branchCommitQueueStaleSelfHealMs + 1 });
+  assert.equal(maybeCleanupStaleBranchCommitQueueLock({ cwd, lockPath, actorId: 'retrying-writer', currentHeadSha: headSha }), true);
+  assert.equal(existsSync(lockPath), false);
+  const unknownAudit = JSON.parse(readFileSync(auditPath, 'utf8').trim().split('\n').pop() as string);
+  assert.equal(unknownAudit.schemaId, 'atm.branchCommitQueueStaleCleanup.v1');
+  assert.equal(unknownAudit.ownerAlive, null);
+  assert.ok(unknownAudit.idleMs > branchCommitQueueStaleSelfHealMs);
 
   // A new lock holds a complete record and no temporary file.
   rmSync(lockPath, { recursive: true, force: true });
@@ -94,7 +103,7 @@ try {
     rmSync(lockPath, { recursive: true, force: true });
   };
   writeLock({ actorId: 'previous-writer', ownerPid: exitedOwner.pid, ageMs: 60_000 });
-  blockedWith('owner-gone', /no longer running/);
+  blockedWith('owner-gone', /not running or its PID is unknown/);
   writeLock({ actorId: 'previous-writer', ownerPid: process.pid, ageMs: branchCommitQueueStaleSelfHealMs * 2 });
   blockedWith('owner-running', /already finalizing main/);
   mkdirSync(lockPath, { recursive: true });

@@ -33,9 +33,10 @@ export const branchCommitQueueLockTimeoutMs = 15_000;
 
 export const branchCommitQueueLockRetryMs = 200;
 
-// Auto-reclaim of an orphan lock requires BOTH: the owner PID is confirmed not
-// running (no session-liveness signal exists, so PID liveness is the proxy for
-// the owner being offline) AND the lock has been idle for more than this window.
+// Auto-reclaim of an orphan lock requires BOTH: the owner is not alive (a
+// confirmed-dead PID or an unknown PID; only a live owner blocks) AND the lock
+// has been idle for more than this window. No session-liveness signal exists,
+// so PID liveness is the proxy for the owner being offline.
 export const branchCommitQueueStaleSelfHealMs = 24 * 60 * 60 * 1000;
 
 export function resolveBranchCommitQueueLockTimeoutMs(timeoutMs: LegacyValue) {
@@ -180,9 +181,12 @@ export function maybeCleanupStaleBranchCommitQueueLock(input: LegacyValue) {
   );
   const idleMs = Date.now() - lastActivityMs;
   const ownerAlive = isBranchCommitQueueOwnerAlive(record.ownerPid);
-  const ownerConfirmedGone = ownerAlive === false;
-  const idleEnough = idleMs > branchCommitQueueStaleSelfHealMs;
-  if (!ownerConfirmedGone || !idleEnough) {
+  // Owner not alive = confirmed-dead PID (false) or unknown PID (null). Only a live owner (true) blocks.
+  const ownerGoneOrLegacy = ownerAlive === false || ownerAlive === null;
+  // idleMs <= ageMs always (last activity is never before createdAt), so the
+  // ageMs gate is implied by the idle window; it is kept as the createdAt-age anchor.
+  const staleEnough = ageMs >= branchCommitQueueStaleSelfHealMs && idleMs > branchCommitQueueStaleSelfHealMs;
+  if (!ownerGoneOrLegacy || !staleEnough) {
     return false;
   }
   recordBranchCommitQueueStaleCleanup({
@@ -239,7 +243,7 @@ function describeBranchCommitQueueBlocker(lockPath: string, lockPathRelative: st
       lockState: "owner-gone",
       ownerPid,
       lockAgeMs,
-      message: `The process holding the ${branchName} commit lock (PID ${ownerPid ?? "unknown"}) is no longer running. The lock (${ageText}) is reclaimed automatically only after it has been idle for ${hours} hours; it is not reclaimed yet.`,
+      message: `The process holding the ${branchName} commit lock (PID ${ownerPid ?? "unknown"}) is not running or its PID is unknown. The lock (${ageText}) is reclaimed automatically only after it has been idle for ${hours} hours; it is not reclaimed yet.`,
       requiredCommand: `${retry} after the lock has been idle for ${hours} hours, or report ${lockPathRelative} to the repository owner.`,
     };
   }
