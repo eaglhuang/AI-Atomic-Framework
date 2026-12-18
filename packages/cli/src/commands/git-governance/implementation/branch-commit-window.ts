@@ -33,7 +33,11 @@ export const branchCommitQueueLockTimeoutMs = 15_000;
 
 export const branchCommitQueueLockRetryMs = 200;
 
-export const branchCommitQueueStaleSelfHealMs = 5 * 60 * 1000;
+// Auto-reclaim of an orphan lock requires BOTH: the owner is not alive (a
+// confirmed-dead PID or an unknown PID; only a live owner blocks) AND the lock
+// has been idle for more than this window. No session-liveness signal exists,
+// so PID liveness is the proxy for the owner being offline.
+export const branchCommitQueueStaleSelfHealMs = 24 * 60 * 60 * 1000;
 
 export function resolveBranchCommitQueueLockTimeoutMs(timeoutMs: LegacyValue) {
   if (
@@ -156,7 +160,7 @@ export function recordBranchCommitQueueStaleCleanup(input: LegacyValue) {
   mkdirSync(path.dirname(auditPath), { recursive: true });
   appendFileSync(
     auditPath,
-    `${JSON.stringify({ schemaId: "atm.branchCommitQueueStaleCleanup.v1", cleanedAt: new Date().toISOString(), actorId: input.actorId, lockPath: relativePathFrom(input.cwd, input.lockPath), lockRecord: input.record, currentHeadSha: input.currentHeadSha, ownerAlive: input.ownerAlive, ageMs: input.ageMs, reason: input.reason })}\n`,
+    `${JSON.stringify({ schemaId: "atm.branchCommitQueueStaleCleanup.v1", cleanedAt: new Date().toISOString(), actorId: input.actorId, lockPath: relativePathFrom(input.cwd, input.lockPath), lockRecord: input.record, currentHeadSha: input.currentHeadSha, ownerAlive: input.ownerAlive, ageMs: input.ageMs, idleMs: input.idleMs, reason: input.reason })}\n`,
     "utf8",
   );
 }
@@ -170,10 +174,19 @@ export function maybeCleanupStaleBranchCommitQueueLock(input: LegacyValue) {
   const ageMs = Number.isFinite(createdMs)
     ? Date.now() - createdMs
     : Number.POSITIVE_INFINITY;
+  // Last activity is the newer of the record's createdAt and its file mtime.
+  const lastActivityMs = Math.max(
+    Number.isFinite(createdMs) ? createdMs : 0,
+    readModifiedMs(path.join(input.lockPath, "record.json")) || 0,
+  );
+  const idleMs = Date.now() - lastActivityMs;
   const ownerAlive = isBranchCommitQueueOwnerAlive(record.ownerPid);
-  const staleEnough = ageMs >= branchCommitQueueStaleSelfHealMs;
+  // Owner not alive = confirmed-dead PID (false) or unknown PID (null). Only a live owner (true) blocks.
   const ownerGoneOrLegacy = ownerAlive === false || ownerAlive === null;
-  if (!staleEnough || !ownerGoneOrLegacy) {
+  // idleMs <= ageMs always (last activity is never before createdAt), so the
+  // ageMs gate is implied by the idle window; it is kept as the createdAt-age anchor.
+  const staleEnough = ageMs >= branchCommitQueueStaleSelfHealMs && idleMs > branchCommitQueueStaleSelfHealMs;
+  if (!ownerGoneOrLegacy || !staleEnough) {
     return false;
   }
   recordBranchCommitQueueStaleCleanup({
@@ -184,6 +197,7 @@ export function maybeCleanupStaleBranchCommitQueueLock(input: LegacyValue) {
     currentHeadSha: input.currentHeadSha,
     ownerAlive,
     ageMs,
+    idleMs,
     reason: "ATM_BRANCH_COMMIT_QUEUE_STALE_SELF_HEALED",
   });
   rmSync(input.lockPath, { recursive: true, force: true });
@@ -224,13 +238,13 @@ function describeBranchCommitQueueBlocker(lockPath: string, lockPathRelative: st
     };
   }
   if (isBranchCommitQueueOwnerAlive(record.ownerPid) !== true) {
-    const minutes = branchCommitQueueStaleSelfHealMs / 60_000;
+    const hours = branchCommitQueueStaleSelfHealMs / 3_600_000;
     return {
       lockState: "owner-gone",
       ownerPid,
       lockAgeMs,
-      message: `The process holding the ${branchName} commit lock (PID ${ownerPid ?? "unknown"}) is no longer running. The lock (${ageText}) is reclaimed automatically once it is ${minutes} minutes old.`,
-      requiredCommand: `${retry} after the lock is ${minutes} minutes old.`,
+      message: `The process holding the ${branchName} commit lock (PID ${ownerPid ?? "unknown"}) is not running or its PID is unknown. The lock (${ageText}) is reclaimed automatically only after it has been idle for ${hours} hours; it is not reclaimed yet.`,
+      requiredCommand: `${retry} after the lock has been idle for ${hours} hours, or report ${lockPathRelative} to the repository owner.`,
     };
   }
   return {
