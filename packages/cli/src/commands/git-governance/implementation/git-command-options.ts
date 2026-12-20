@@ -37,6 +37,7 @@ export function parseGitOptions(argv: LegacyValue) {
     overrideReason: null,
     checkTrailers: true,
     autoStage: false,
+    smallChange: false,
     deliverySliceManifestPath: null,
     deliverySliceReceiptPath: null,
     deferForeignStaged: false,
@@ -181,6 +182,10 @@ export function parseGitOptions(argv: LegacyValue) {
     }
     if (arg === "--auto-stage") {
       options.autoStage = true;
+      continue;
+    }
+    if (arg === "--small-change") {
+      options.smallChange = true;
       continue;
     }
     if (arg === "--delivery-slice-manifest") {
