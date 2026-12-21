@@ -38,6 +38,7 @@ import { autoStageQuickfixLockFiles } from './quickfix-auto-stage.ts';
 import { assertDryRunReachedNoExecutor, resolveDryRunPurity } from './dry-run-purity.ts';
 import { routeFrameworkClaimCommitBranch } from './commit-framework-branch.ts';
 import { routeTaskScopedCommitBranch } from './commit-task-scoped-branch.ts';
+import { runSmallChangeCommit } from './small-change-commit.ts';
 type LegacyValue = ReturnType<typeof JSON.parse>;
 
 export function permitsTerminalRepairClosureSessionBypass(ticket: { readonly origin?: unknown } | null): boolean {
@@ -107,6 +108,38 @@ if (!profile.gitName || !profile.gitEmail) {
 const gitName = profile.gitName;
 
 const gitEmail = profile.gitEmail;
+
+// Simplified small-change flow: only a fully whitelisted, task-less, non-override commit
+// takes this route. Any other outcome falls through to the ordinary governed path.
+if (options.smallChange && !options.taskId && !options.wip && !options.noVerify && options.recordOnlyCommit !== true) {
+  const smallChange = runSmallChangeCommit({
+    cwd: options.cwd,
+    actorId,
+    gitName,
+    gitEmail,
+    message: options.message,
+    files: options.paths ?? [],
+    dryRun: options.dryRun === true,
+  });
+  if (smallChange.kind === "preview") {
+    return makeResult({
+      ok: true,
+      command: "git",
+      cwd: options.cwd,
+      messages: [message("info", "ATM_GIT_COMMIT_SMALL_CHANGE_PREVIEW", "Small-change commit preview; nothing was written.", { files: smallChange.files })],
+      evidence: { action: "commit", mode: "small-change", dryRun: true, actorId, files: smallChange.files, trailers: smallChange.trailers },
+    });
+  }
+  if (smallChange.kind === "committed") {
+    return makeResult({
+      ok: true,
+      command: "git",
+      cwd: options.cwd,
+      messages: [message("info", "ATM_GIT_COMMIT_SMALL_CHANGE_OK", "Small-change commit created on the whitelisted path set.", { actorId, commitSha: smallChange.commitSha, files: smallChange.files })],
+      evidence: { action: "commit", mode: "small-change", dryRun: false, actorId, commitSha: smallChange.commitSha, files: smallChange.files, trailers: smallChange.trailers },
+    });
+  }
+}
 
 const dryRunPurity = resolveDryRunPurity(options); // ATM-GOV-0394: before branch selection.
 const taskDocument = options.taskId
