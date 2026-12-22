@@ -7,7 +7,7 @@ import { compactAuditReport, readTasksAuditSnapshot, summarizeTasksAudit, writeT
     writeTasksAuditSnapshot(options.cwd, summary.activeWarnings);
   }
   if (options.outPath) {
-    writeFileSync(path.resolve(options.outPath), `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+    writeFileSync(path.resolve(options.cwd, options.outPath), `${JSON.stringify(report, null, 2)}\n`, 'utf8');
   }
   const outputMode = options.full ? 'full' : 'compact';
   const detailHint = options.full ? null : 'Compact output omits non-blocking findings. Use --full for the complete list, or --out <file> to write the complete report to one file (overwritten each run).';
@@ -30,7 +30,7 @@ import { compactAuditReport, readTasksAuditSnapshot, summarizeTasksAudit, writeT
       action: 'audit',
       staged: options.staged,
       outputMode,
-      fullReportPath: options.outPath ? path.resolve(options.outPath) : null,
+      fullReportPath: options.outPath ? path.resolve(options.cwd, options.outPath) : null,
       report: options.full ? report : compactAuditReport(report)
     }
   });

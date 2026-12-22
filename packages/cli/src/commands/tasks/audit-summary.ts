@@ -87,14 +87,21 @@ export function summarizeTasksAudit(report: TaskAuditReport, previous: TasksAudi
       resolvedWarningCount: 0
     };
   }
-  const priorDigests = new Map(previous.warnings.map((entry) => [entry.key, entry.digest]));
+  // Several warnings can share one key (same code, path and task) with different details, so
+  // each key maps to the full set of digests seen last run, not just one.
+  const priorDigests = new Map<string, Set<string>>();
+  for (const entry of previous.warnings) {
+    const digests = priorDigests.get(entry.key) ?? new Set<string>();
+    digests.add(entry.digest);
+    priorDigests.set(entry.key, digests);
+  }
   const currentKeys = new Set(activeWarnings.map(findingKey));
   return {
     activeWarnings,
     blockingFindings,
     warningCountsByCode: countByCode(activeWarnings),
     comparison: 'baseline',
-    newOrChangedWarnings: activeWarnings.filter((finding) => priorDigests.get(findingKey(finding)) !== findingDigest(finding)),
+    newOrChangedWarnings: activeWarnings.filter((finding) => !priorDigests.get(findingKey(finding))?.has(findingDigest(finding))),
     resolvedWarningCount: [...priorDigests.keys()].filter((key) => !currentKeys.has(key)).length
   };
 }

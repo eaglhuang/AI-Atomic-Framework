@@ -74,6 +74,20 @@ try {
   rmSync(repo, { recursive: true, force: true });
 }
 
+// Two warnings sharing one key but with different details must both be stable across runs.
+const dupA = finding({ code: 'ATM_DUP', path: 'same.md', taskId: 'T-9', detail: 'alpha' });
+const dupB = finding({ code: 'ATM_DUP', path: 'same.md', taskId: 'T-9', detail: 'beta' });
+const dupRepo = mkdtempSync(path.join(tmpdir(), 'audit-dup-'));
+try {
+  writeTasksAuditSnapshot(dupRepo, [dupA, dupB]);
+  const dupSnapshot = readTasksAuditSnapshot(dupRepo);
+  const stable = summarizeTasksAudit(report([dupA, dupB]), dupSnapshot);
+  assert(stable.newOrChangedWarnings.length === 0, 'unchanged duplicate-key warnings must not be reported as changed');
+  assert(stable.resolvedWarningCount === 0, 'unchanged duplicate-key warnings must not count as resolved');
+} finally {
+  rmSync(dupRepo, { recursive: true, force: true });
+}
+
 // Compact report drops the full findings array but keeps blocking findings and counts.
 const compact = compactAuditReport(report([blocking, warnA, warnB]));
 assert(compact.findingCount === 3, 'compact report must keep the total finding count');
