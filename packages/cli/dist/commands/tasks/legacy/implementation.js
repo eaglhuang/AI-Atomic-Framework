@@ -1,4 +1,5 @@
 import { applyAtomicScopeAmendment } from '../scope-amendment/implementation.js';
+import { compactAuditReport, readTasksAuditSnapshot, summarizeTasksAudit, writeTasksAuditSnapshot } from '../audit-summary.js';
 import { resealWorkAdmissionTicketForRenewal } from '../claim-work-admission.js';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -119,7 +120,42 @@ async function runTasksReset(argv) { const options = parseResetOptions(argv); co
 } taskDocument.status = 'open'; taskDocument.owner = actorId; if (options.reason)
     taskDocument.resetReason = options.reason; delete taskDocument.closedAt; delete taskDocument.closedByActor; delete taskDocument.closurePacket; const transitionPath = writeTaskDocumentWithTransition({ cwd: options.cwd, taskPath, taskId: options.taskId, taskDocument, action: 'reset', actorId, previousStatus }); return makeResult({ ok: true, command: 'tasks', cwd: options.cwd, messages: [message('info', 'ATM_TASKS_RESET', `Task ${options.taskId} reset to open.`, { taskId: options.taskId, actorId, previousStatus, status: 'open' })], evidence: { action: 'reset', taskId: options.taskId, actorId, previousStatus, status: 'open', transitionPath } }); }
 export function readDeferredForeignStagedFilesForActiveCloseWindow(cwd, taskId) { return delegatedReadDeferredForeignStagedFilesForActiveCloseWindow(cwd, taskId); }
-function runTasksAudit(argv) { const options = parseAuditOptions(argv); const report = auditTasks(options.cwd); const activeFindings = report.findings.filter((finding) => !finding.acknowledged); const activeWarnings = activeFindings.filter((finding) => finding.level === 'warning'); const errorFindings = report.findings.filter((finding) => finding.level === 'error'); return makeResult({ ok: report.ok, command: 'tasks', cwd: options.cwd, messages: [!report.ok ? message('error', 'ATM_TASKS_AUDIT_FAILED', 'Task audit found invalid task closure evidence.', { findingCount: report.findings.length, errorCount: errorFindings.length, activeFindingCount: activeFindings.length, acknowledgedFindingCount: report.acknowledgedFindingCount ?? 0 }) : activeWarnings.length > 0 ? message('warn', 'ATM_TASKS_AUDIT_WARNINGS', `Task audit passed with ${activeWarnings.length} active warning(s); ${report.acknowledgedFindingCount ?? 0} baseline warning(s) were acknowledged.`, { inspectedTaskCount: report.inspectedTaskCount, inspectedEvidenceCount: report.inspectedEvidenceCount, warningCount: activeWarnings.length, acknowledgedWarningCount: report.acknowledgedFindingCount ?? 0, warningCodes: Array.from(new Set(activeWarnings.map((finding) => finding.code))), activeFindings: activeWarnings, findings: report.findings }) : message('info', 'ATM_TASKS_AUDIT_OK', 'Task audit passed.', { inspectedTaskCount: report.inspectedTaskCount, inspectedEvidenceCount: report.inspectedEvidenceCount, acknowledgedWarningCount: report.acknowledgedFindingCount ?? 0 })], evidence: { action: 'audit', staged: options.staged, report } }); }
+function runTasksAudit(argv) {
+    const options = parseAuditOptions(argv);
+    const report = auditTasks(options.cwd);
+    const summary = summarizeTasksAudit(report, readTasksAuditSnapshot(options.cwd));
+    if (!options.staged) {
+        writeTasksAuditSnapshot(options.cwd, summary.activeWarnings);
+    }
+    if (options.outPath) {
+        writeFileSync(path.resolve(options.cwd, options.outPath), `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+    }
+    const outputMode = options.full ? 'full' : 'compact';
+    const detailHint = options.full ? null : 'Compact output omits non-blocking findings. Use --full for the complete list, or --out <file> to write the complete report to one file (overwritten each run).';
+    const activeFindingCount = report.findings.filter((finding) => !finding.acknowledged).length;
+    const acknowledgedWarningCount = report.acknowledgedFindingCount ?? 0;
+    const shared = { inspectedTaskCount: report.inspectedTaskCount, inspectedEvidenceCount: report.inspectedEvidenceCount };
+    const warningCount = summary.activeWarnings.length;
+    const warningCodes = Object.keys(summary.warningCountsByCode);
+    const warningData = options.full
+        ? { ...shared, warningCount, acknowledgedWarningCount, warningCodes, activeFindings: summary.activeWarnings, findings: report.findings, outputMode }
+        : { ...shared, warningCount, acknowledgedWarningCount, warningCodes, warningCountsByCode: summary.warningCountsByCode, comparison: summary.comparison, newOrChangedWarningCount: summary.newOrChangedWarnings.length, newOrChangedWarnings: summary.newOrChangedWarnings, resolvedWarningCount: summary.resolvedWarningCount, outputMode, detailHint };
+    return makeResult({
+        ok: report.ok,
+        command: 'tasks',
+        cwd: options.cwd,
+        messages: [
+            !report.ok ? message('error', 'ATM_TASKS_AUDIT_FAILED', 'Task audit found invalid task closure evidence.', { findingCount: report.findings.length, errorCount: summary.blockingFindings.length, activeFindingCount, acknowledgedFindingCount: acknowledgedWarningCount, blockingFindings: summary.blockingFindings, outputMode, detailHint }) : warningCount > 0 ? message('warn', 'ATM_TASKS_AUDIT_WARNINGS', `Task audit passed with ${warningCount} active warning(s); ${acknowledgedWarningCount} baseline warning(s) were acknowledged.`, warningData) : message('info', 'ATM_TASKS_AUDIT_OK', 'Task audit passed.', { ...shared, acknowledgedWarningCount, outputMode })
+        ],
+        evidence: {
+            action: 'audit',
+            staged: options.staged,
+            outputMode,
+            fullReportPath: options.outPath ? path.resolve(options.cwd, options.outPath) : null,
+            report: options.full ? report : compactAuditReport(report)
+        }
+    });
+}
 async function runTasksLock(argv) { const action = (argv[0] ?? '').toLowerCase(); if (action !== 'cleanup') {
     throw new CliError('ATM_CLI_USAGE', 'tasks lock supports only: cleanup', { exitCode: 2 });
 } return await runTasksLockCleanup(argv.slice(1)); }

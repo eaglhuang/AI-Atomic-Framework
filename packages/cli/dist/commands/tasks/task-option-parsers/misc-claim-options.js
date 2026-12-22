@@ -58,7 +58,9 @@ export function parseResetOptions(argv) {
 export function parseAuditOptions(argv) {
     const options = {
         cwd: process.cwd(),
-        staged: false
+        staged: false,
+        full: false,
+        outPath: null
     };
     for (let index = 0; index < argv.length; index += 1) {
         const arg = argv[index];
@@ -74,11 +76,22 @@ export function parseAuditOptions(argv) {
             options.staged = true;
             continue;
         }
+        if (arg === '--full') {
+            options.full = true;
+            continue;
+        }
+        if (arg === '--out') {
+            options.outPath = requireValue(argv, index, arg);
+            index += 1;
+            continue;
+        }
         throw new CliError('ATM_CLI_USAGE', `tasks audit does not support option ${arg}`, { exitCode: 2 });
     }
     return {
         cwd: path.resolve(options.cwd),
-        staged: options.staged
+        staged: options.staged,
+        full: options.full,
+        outPath: options.outPath
     };
 }
 export function parseQueueOptions(argv) {
