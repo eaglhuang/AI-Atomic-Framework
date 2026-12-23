@@ -913,7 +913,8 @@ function listFiles(directoryPath, predicate) { if (!existsSync(directoryPath))
 catch {
     return [];
 } if (stats.isFile())
-    return predicate(directoryPath) ? [directoryPath] : []; const output = []; let entries; try {
+    return predicate(directoryPath) ? [directoryPath] : []; return listFilesInDirectory(directoryPath, predicate); }
+function listFilesInDirectory(directoryPath, predicate) { const output = []; let entries; try {
     entries = readdirSync(directoryPath, { withFileTypes: true });
 }
 catch {
@@ -923,7 +924,7 @@ catch {
         continue;
     const absolutePath = path.join(directoryPath, entry.name);
     if (entry.isDirectory()) {
-        output.push(...listFiles(absolutePath, predicate));
+        output.push(...listFilesInDirectory(absolutePath, predicate));
     }
     else if (entry.isFile() && predicate(absolutePath)) {
         output.push(absolutePath);
