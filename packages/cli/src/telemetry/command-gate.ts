@@ -3,7 +3,7 @@ import { readFrameworkVersion } from '../commands/shared.ts';
 
 export function recordCommandGateTelemetry(
   cwd: string, commandName: string, startedAt: bigint,
-  result: { readonly ok: boolean; readonly cwd?: string; readonly messages?: readonly { readonly level?: string; readonly code?: string }[] },
+  result: { readonly ok: boolean; readonly cwd?: string; readonly messages?: readonly { readonly level?: string; readonly code?: string }[]; readonly evidence?: unknown },
   argv: readonly string[] = []
 ) {
   // Diagnostics must not violate a command's no-write dry-run contract.
@@ -16,7 +16,9 @@ export function recordCommandGateTelemetry(
   const error = result.messages?.find(entry => entry.level === 'error');
   const gateResult: GateTelemetryResult = result.ok ? 'pass' : error ? 'block'
     : result.messages?.some(entry => entry.level === 'warn') ? 'warn' : 'block';
+  const hookIdentity = (result.evidence as { hookIdentity?: { agentId?: string | null; sessionId?: string | null } } | undefined)?.hookIdentity;
   return emitGateTelemetryEvent(cwd, {
+    agentId: hookIdentity?.agentId ?? null, sessionId: hookIdentity?.sessionId ?? null,
     gate: commandName, checkId: commandGateCheckId(commandName), result: gateResult,
     reasonClass: error?.code ?? gateResult, errorCode: error?.code ?? null,
     durationMs: Number(process.hrtime.bigint() - startedAt) / 1_000_000,

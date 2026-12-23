@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { buildRootDropRelease } from './build-root-drop-release.ts';
 import { finalizeBuildReleaseHygiene } from './build-release-hygiene.ts';
 import { assertPayloadLauncherIsNotNested } from './launcher-entrypoint-guards.ts';
-import { renderOnefileFastVersionRuntime } from './onefile-fast-version-runtime.ts';
+import { renderOnefileFastPreToolRuntime } from './onefile-fast-pre-tool-runtime.ts'; import { renderOnefileFastVersionRuntime } from './onefile-fast-version-runtime.ts';
 import { renderCacheIntegrityRuntime } from './onefile-cache-integrity-runtime.ts';
 import { collectRuntimeDependencyPayloadFiles, isOnefileAtomizeClosurePath } from './onefile-runtime-closure.ts';
 
@@ -31,7 +31,7 @@ export function buildOnefileRelease(options: any = {}) {
   assertPayloadLauncherIsNotNested(path.join(rootDropRoot, 'atm.mjs'));
 
   const payloadFiles = [...collectPayloadFiles(rootDropRoot), ...collectRuntimeDependencyPayloadFiles(repositoryRoot)];
-  const payloadInputManifestHash = digestJson({ launcherTemplate: renderOnefileRuntime.toString(), cacheTemplate: renderCacheIntegrityRuntime.toString(), fastVersionTemplate: renderOnefileFastVersionRuntime(), files: payloadFiles.map((file: any) => ({
+  const payloadInputManifestHash = digestJson({ launcherTemplate: renderOnefileRuntime.toString(), cacheTemplate: renderCacheIntegrityRuntime.toString(), fastVersionTemplate: renderOnefileFastVersionRuntime(), fastPreToolTemplate: renderOnefileFastPreToolRuntime(), files: payloadFiles.map((file: any) => ({
     path: file.path,
     mode: file.mode,
     dataDigest: createHash('sha256').update(file.dataBase64).digest('hex')
@@ -516,7 +516,7 @@ function firstPositionalCommand(args) {
   return null;
 }
 
-${renderOnefileFastVersionRuntime()}
+${renderOnefileFastVersionRuntime()}${renderOnefileFastPreToolRuntime()}
 
 async function run() {
   try {
@@ -525,6 +525,7 @@ async function run() {
       writeFastVersionResult();
       return;
     }
+    if (await tryFastPreTool(userArgs)) return;
     const extractedRoot = await ensureExtractedRoot();
     const distEntrypoint = path.join(extractedRoot, 'packages', 'cli', 'dist', 'atm.js');
     const sourceEntrypoint = path.join(extractedRoot, 'packages', 'cli', 'src', 'atm.ts');
@@ -574,7 +575,7 @@ async function run() {
       : [entrypoint, ...forwardedArgs];
     const child = spawnSync(process.execPath, nodeArgs, {
       cwd: shouldUseExtractedFrameworkCwd ? extractedRoot : process.cwd(),
-      stdio: 'inherit',
+      stdio: globalThis.__atmHookStdinText === undefined ? 'inherit' : ['pipe', 'inherit', 'inherit'], input: globalThis.__atmHookStdinText,
       env: process.env,
       windowsHide: true
     });
