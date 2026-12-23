@@ -63,6 +63,8 @@ export function parseAuditOptions(argv: string[]) {
     cwd: process.cwd(),
     staged: false,
     full: false,
+    changedOnly: false,
+    transcriptPath: null as string | null,
     outPath: null as string | null
   };
   for (let index = 0; index < argv.length; index += 1) {
@@ -77,6 +79,15 @@ export function parseAuditOptions(argv: string[]) {
     }
     if (arg === '--staged') {
       options.staged = true;
+      continue;
+    }
+    if (arg === '--changed-only') {
+      options.changedOnly = true;
+      continue;
+    }
+    if (arg === '--transcript') {
+      options.transcriptPath = requireValue(argv, index, arg);
+      index += 1;
       continue;
     }
     if (arg === '--full') {
@@ -94,6 +105,8 @@ export function parseAuditOptions(argv: string[]) {
     cwd: path.resolve(options.cwd),
     staged: options.staged,
     full: options.full,
+    changedOnly: options.changedOnly,
+    transcriptPath: options.transcriptPath,
     outPath: options.outPath
   };
 }
