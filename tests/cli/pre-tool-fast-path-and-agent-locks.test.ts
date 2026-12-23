@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { classifyFastPathPreTool } from '../../packages/cli/src/commands/integration-hooks/pre-tool-fast-path.ts';
+import { describeRestrictedExecutionAdapterCapability, evaluateRestrictedExecution } from '../../packages/core/src/team-agents/restricted-execution-gateway.ts';
 import { renderOnefileFastPreToolRuntime } from '../../scripts/onefile-fast-pre-tool-runtime.ts';
 
 // The pre-tool fast path must never let through what the full check would stop,
@@ -45,6 +46,12 @@ function testClassifier() {
   // The launcher embeds the function source, so it must stay self-contained.
   const embedded = new Function(`${renderOnefileFastPreToolRuntime()}\nreturn classifyFastPathPreTool;`)() as typeof classifyFastPathPreTool;
   for (const command of [...lookOnly, ...notLookOnly]) assert.equal(embedded(bash(command)), classifyFastPathPreTool(bash(command)), command);
+  // The launcher skips the restricted-execution gateway, so nothing it accepts may be something the gateway denies.
+  const adapterCapability = describeRestrictedExecutionAdapterCapability('claude-code');
+  for (const command of lookOnly) {
+    const [executable, ...argv] = command.split(' ');
+    assert.notEqual(evaluateRestrictedExecution({ actor: 'claude-code', executionClass: 'editor-pre-tool', executable, argv, cwd: repoRoot, adapterCapability }).decision, 'deny', command);
+  }
   console.log(`ok classifier accepts ${lookOnly.length} look-only forms and sends ${notLookOnly.length} bypass attempts to the full check`);
 }
 
