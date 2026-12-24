@@ -1,4 +1,5 @@
 import { applyAtomicScopeAmendment } from '../scope-amendment/implementation.js';
+import { describeChangedAuditResult, resolveChangedAuditScope } from '../audit-changed-scope.js';
 import { compactAuditReport, readTasksAuditSnapshot, summarizeTasksAudit, writeTasksAuditSnapshot } from '../audit-summary.js';
 import { resealWorkAdmissionTicketForRenewal } from '../claim-work-admission.js';
 import { createHash } from 'node:crypto';
@@ -122,9 +123,12 @@ async function runTasksReset(argv) { const options = parseResetOptions(argv); co
 export function readDeferredForeignStagedFilesForActiveCloseWindow(cwd, taskId) { return delegatedReadDeferredForeignStagedFilesForActiveCloseWindow(cwd, taskId); }
 function runTasksAudit(argv) {
     const options = parseAuditOptions(argv);
-    const report = auditTasks(options.cwd);
-    const summary = summarizeTasksAudit(report, readTasksAuditSnapshot(options.cwd));
-    if (!options.staged) {
+    const scope = options.changedOnly ? resolveChangedAuditScope(options.cwd, options.transcriptPath) : null;
+    const report = auditTasks(options.cwd, scope?.kind === 'changed' ? scope.files : undefined);
+    const previous = readTasksAuditSnapshot(options.cwd);
+    const summary = summarizeTasksAudit(report, previous);
+    // A changed-only run sees a subset, so it must not replace the full-audit snapshot.
+    if (!options.staged && scope?.kind !== 'changed') {
         writeTasksAuditSnapshot(options.cwd, summary.activeWarnings);
     }
     if (options.outPath) {
@@ -140,7 +144,7 @@ function runTasksAudit(argv) {
     const warningData = options.full
         ? { ...shared, warningCount, acknowledgedWarningCount, warningCodes, activeFindings: summary.activeWarnings, findings: report.findings, outputMode }
         : { ...shared, warningCount, acknowledgedWarningCount, warningCodes, warningCountsByCode: summary.warningCountsByCode, comparison: summary.comparison, newOrChangedWarningCount: summary.newOrChangedWarnings.length, newOrChangedWarnings: summary.newOrChangedWarnings, resolvedWarningCount: summary.resolvedWarningCount, outputMode, detailHint };
-    return makeResult({
+    const result = makeResult({
         ok: report.ok,
         command: 'tasks',
         cwd: options.cwd,
@@ -155,6 +159,10 @@ function runTasksAudit(argv) {
             report: options.full ? report : compactAuditReport(report)
         }
     });
+    if (!scope)
+        return result;
+    const wroteFullSnapshot = !options.staged && scope.kind === 'full';
+    return describeChangedAuditResult(result, scope, wroteFullSnapshot ? report.generatedAt : previous?.writtenAt ?? null);
 }
 async function runTasksLock(argv) { const action = (argv[0] ?? '').toLowerCase(); if (action !== 'cleanup') {
     throw new CliError('ATM_CLI_USAGE', 'tasks lock supports only: cleanup', { exitCode: 2 });
