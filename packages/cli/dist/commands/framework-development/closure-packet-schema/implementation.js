@@ -5,7 +5,7 @@ import { verifiedBootstrapReportOwner } from '../../shared/bootstrap-report-prov
 import { evidencePathForTask } from '../../evidence/evidence-store.js';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync, lstatSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { runnerAffectingPatterns } from '../../../_vendor/core/dist/broker/atm-core-scope.js';
@@ -255,7 +255,7 @@ export function inferFrameworkTargetRepoFromTasks(cwd) { const root = path.resol
 export function isAdopterInfrastructureSyncCommit(files) { if (files.length === 0)
     return false; return files.every((entry) => isAdopterInfrastructureSyncPath(entry)); }
 export function isAdopterInfrastructureSyncPath(value) { const normalized = normalizeRelativePath(value); return normalized === 'atm.mjs' || normalized === '.atm/runtime/pinned-runner.json' || normalized === '.atm/integrations/copilot.manifest.json' || normalized === '.atm/integrations/codex.manifest.json' || normalized === '.atm/integrations/claude-code.manifest.json' || normalized === '.github/hooks/atm-framework-development.json' || normalized.startsWith('.github/instructions/atm-') || normalized.startsWith('.github/prompts/atm-') || normalized.startsWith('integrations/codex-skills/atm-') || normalized.startsWith('.claude/skills/atm-') || normalized.startsWith('.cursor/rules/skills/atm-') || normalized.startsWith('.gemini/commands/atm-'); }
-export function auditTasks(cwd) { const root = path.resolve(cwd); const generatedAt = new Date().toISOString(); const repoIdentity = detectFrameworkRepoIdentity(root); const taskLedger = readTaskLedgerPolicy(root); const baseline = readTaskAuditWarningBaseline(root); const findings = []; const markdownFiles = listFiles(root, (filePath) => filePath.endsWith('.md')); const taskDocs = readTaskDocuments(root, markdownFiles); const evidenceDocs = readEvidenceDocuments(root); const mirrorKeys = new Set(); for (const task of taskDocs) {
+export function auditTasks(cwd, changedFiles) { const root = path.resolve(cwd); const generatedAt = new Date().toISOString(); const repoIdentity = detectFrameworkRepoIdentity(root); const taskLedger = readTaskLedgerPolicy(root); const baseline = readTaskAuditWarningBaseline(root); const findings = []; const markdownFiles = changedFiles ? filesUnder(changedFiles, root, '.md') : listFiles(root, (filePath) => filePath.endsWith('.md')); const taskDocs = readTaskDocuments(root, markdownFiles, changedFiles); const evidenceDocs = readEvidenceDocuments(root, changedFiles); const mirrorKeys = new Set(); for (const task of taskDocs) {
     if (task.parseError) {
         findings.push({ level: 'error', code: 'ATM_TASK_AUDIT_TASK_JSON_MALFORMED', path: task.relativePath, taskId: task.taskId, detail: `Task ${task.taskId} ledger JSON is malformed and could not be parsed: ${task.parseError}` });
         continue;
@@ -873,13 +873,13 @@ function buildRequiredGates(criticalChangedFiles) { const gates = new Set(defaul
 function looksLikeScopePattern(relativePath) { return relativePath.includes('*'); }
 function buildRepairClosureCommitMessage(taskId) { return `chore(${taskId}): repair closure packet`; }
 function buildRepairClosureNextActionCommand(taskId, actorId) { const resolvedActor = normalizeOptionalString(actorId) ?? '<actor-id>'; const messageText = buildRepairClosureCommitMessage(taskId).replace(/"/g, '\\"'); return `node atm.mjs git commit --actor ${resolvedActor} --task ${taskId} --message "${messageText}" --json`; }
-function readTaskDocuments(root, markdownFiles) { const jsonTasks = listJsonTaskFiles(root).map((absolutePath) => readJsonTaskDocument(root, absolutePath)); const markdownTasks = listMarkdownTaskFiles(root, markdownFiles).map((absolutePath) => readMarkdownTaskDocument(root, absolutePath)); return [...jsonTasks, ...markdownTasks].sort((left, right) => left.relativePath.localeCompare(right.relativePath)); }
+function readTaskDocuments(root, markdownFiles, changedFiles) { const jsonTasks = listJsonTaskFiles(root, changedFiles).map((absolutePath) => readJsonTaskDocument(root, absolutePath)); const markdownTasks = listMarkdownTaskFiles(root, markdownFiles, changedFiles).map((absolutePath) => readMarkdownTaskDocument(root, absolutePath)); return [...jsonTasks, ...markdownTasks].sort((left, right) => left.relativePath.localeCompare(right.relativePath)); }
 /** Ledger JSON first, then task cards; a caller that stops at a ledger match never walks the repository. */
 function* iterateTaskDocuments(root) { const byPath = (left, right) => relativePathFrom(root, left).localeCompare(relativePathFrom(root, right)); for (const file of [...listJsonTaskFiles(root)].sort(byPath))
     yield readJsonTaskDocument(root, file); for (const file of [...listMarkdownTaskFiles(root)].sort(byPath))
     yield readMarkdownTaskDocument(root, file); }
-function listJsonTaskFiles(root) { return listFiles(path.join(root, readTaskLedgerPolicy(root).taskRoot), (filePath) => filePath.endsWith('.json')); }
-function listMarkdownTaskFiles(root, markdownFiles) { return (markdownFiles ?? listFiles(root, (filePath) => filePath.endsWith('.md'))).filter((filePath) => filePath.endsWith('.task.md')); }
+function listJsonTaskFiles(root, changedFiles) { const taskRoot = path.join(root, readTaskLedgerPolicy(root).taskRoot); return changedFiles ? filesUnder(changedFiles, taskRoot, '.json') : listFiles(taskRoot, (filePath) => filePath.endsWith('.json')); }
+function listMarkdownTaskFiles(root, markdownFiles, changedFiles) { return (markdownFiles ?? (changedFiles ? filesUnder(changedFiles, root, '.md') : listFiles(root, (filePath) => filePath.endsWith('.md')))).filter((filePath) => filePath.endsWith('.task.md')); }
 function readJsonTaskDocument(root, absolutePath) { const parsed = readJsonDocumentWithParseError(absolutePath); const document = parsed.document ?? {}; const taskId = normalizeOptionalString(document.workItemId ?? document.id ?? document.task_id ?? document.taskId) ?? path.basename(absolutePath, '.json'); return { relativePath: relativePathFrom(root, absolutePath), taskId, status: normalizeStatus(document.status), document, format: 'json', parseError: parsed.parseError }; }
 function readMarkdownTaskDocument(root, absolutePath) { const frontmatter = parseMarkdownFrontmatter(readFileSync(absolutePath, 'utf8')); const taskId = normalizeOptionalString(frontmatter.task_id ?? frontmatter.taskId) ?? path.basename(absolutePath).replace(/\.task\.md$/, ''); return { relativePath: relativePathFrom(root, absolutePath), taskId, status: normalizeStatus(frontmatter.status), document: frontmatter, format: 'markdown', parseError: null }; }
 function readJsonDocumentWithParseError(filePath) { if (!existsSync(filePath)) {
@@ -895,7 +895,7 @@ catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     return { document: {}, parseError: message };
 } }
-function readEvidenceDocuments(root) { const evidenceRoots = [path.join(root, 'atomic_workbench', 'evidence'), path.join(root, 'atomic_workbench', 'atomization-coverage'), path.join(root, 'atomic_workbench', 'graduation-gate')]; return evidenceRoots.flatMap((evidenceRoot) => listFiles(evidenceRoot, (filePath) => filePath.endsWith('.json')).map((absolutePath) => ({ relativePath: relativePathFrom(root, absolutePath), document: readJsonIfExists(absolutePath) }))); }
+function readEvidenceDocuments(root, changedFiles) { const evidenceRoots = [path.join(root, 'atomic_workbench', 'evidence'), path.join(root, 'atomic_workbench', 'atomization-coverage'), path.join(root, 'atomic_workbench', 'graduation-gate')]; return evidenceRoots.flatMap((evidenceRoot) => (changedFiles ? filesUnder(changedFiles, evidenceRoot, '.json') : listFiles(evidenceRoot, (filePath) => filePath.endsWith('.json'))).map((absolutePath) => ({ relativePath: relativePathFrom(root, absolutePath), document: readJsonIfExists(absolutePath) }))); }
 function inspectLatestCommitForBulkTaskClose(root) { const commitSha = runGitLines(root, ['rev-parse', '--verify', 'HEAD'])[0] ?? null; const changed = runGitLines(root, ['show', '--name-only', '--format=', 'HEAD']).filter(Boolean).map((entry) => normalizeRelativePath(entry)); const changedSet = new Set(changed); const changedDoneTaskFiles = changed.filter((relativePath) => { if (!relativePath.endsWith('.task.md'))
     return false; const absolutePath = path.join(root, relativePath); if (!existsSync(absolutePath))
     return false; const frontmatter = parseMarkdownFrontmatter(readFileSync(absolutePath, 'utf8')); if (normalizeStatus(frontmatter.status) !== 'done')
@@ -913,7 +913,15 @@ function hasCommandRunEvidence(value) { if (!value || typeof value !== 'object')
     return candidate.commands.some((entry) => entry && typeof entry === 'object' && 'exitCode' in entry);
 } if (Array.isArray(candidate.evidence)) {
     return candidate.evidence.some(hasCommandRunEvidence);
-} return typeof candidate.command === 'string' && ('exitCode' in candidate || 'status' in candidate) && ('stdoutSha256' in candidate || 'outputSha256' in candidate); }
+} return typeof candidate.command === 'string' && ('exitCode' in candidate || 'status' in candidate) && ('stdoutSha256' in candidate || 'outputSha256' in candidate); } // Changed-only audit: the given files that a full listFiles walk of baseDir would also return.
+function filesUnder(files, baseDir, extension) { return files.filter((filePath) => { if (!filePath.endsWith(extension))
+    return false; const segments = path.relative(baseDir, filePath).split(path.sep); if (segments[0] === '..' || segments.slice(0, -1).some((segment) => defaultIgnoredDirs.has(segment)))
+    return false; try {
+    return lstatSync(filePath).isFile();
+}
+catch {
+    return false;
+} }); }
 function listFiles(directoryPath, predicate) { if (!existsSync(directoryPath))
     return []; let stats; try {
     stats = statSync(directoryPath);

@@ -1,9 +1,11 @@
 import { commandGateCheckId, emitGateTelemetryEvent } from '../_vendor/core/dist/telemetry/index.js';
 import { readFrameworkVersion } from '../commands/shared.js';
+import { recordCommandTiming } from './command-timing.js';
 export function recordCommandGateTelemetry(cwd, commandName, startedAt, result, argv = []) {
     // Diagnostics must not violate a command's no-write dry-run contract.
     if (argv.includes('--dry-run'))
         return { ok: true, skipped: true };
+    recordCommandTiming(cwd, commandName, argv);
     const option = (flag) => {
         const index = argv.indexOf(flag);
         const value = index >= 0 ? argv[index + 1] : argv.find(value => value.startsWith(`${flag}=`))?.slice(flag.length + 1);
