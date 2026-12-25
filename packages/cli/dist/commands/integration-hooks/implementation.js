@@ -17,9 +17,9 @@ import { isPlanningMirrorPath, isTaskDirectionPathCandidate, readActiveTaskDirec
 import { extractPathLikeStringsFromPrompt, isPathAllowedByScope, isQuickfixPrompt, readActiveQuickfixLock } from '../work-channels.js';
 import { hookContractVersion, hookMarker, hookProvider, inspectGitHooks, installGitHooks } from '../hook/git-hooks-installer.js';
 import { evaluateTaskWorkAdmissionGate } from '../git-governance/work-admission-check.js';
-import { classifyFastPathPreTool } from './pre-tool-fast-path.js';
 import { agentClaimBindingDirectory, attributeHookIdentity, findSiblingAgentLockConflicts, announceAgentInvocation, findSiblingActors, mutatingCommandActors, readHookAgentIdentity, recordAgentClaimBinding } from './agent-lock-ownership.js';
 import { evaluateTeamPreToolGate } from '../team-runtime-gates.js';
+import { withPreToolLockSnapshot } from '../task-direction/active-locks.js';
 import { resolvePromptScopedTaskContext } from '../next/route-resolution/intent.js';
 import { CliError, makeResult, message } from '../shared.js';
 const adapterHookEvents = { copilot: ['sessionStart', 'userPromptSubmitted', 'preToolUse'], 'claude-code': ['UserPromptSubmit', 'PreToolUse', 'Stop'], cursor: [], gemini: [], codex: [], antigravity: [] };
@@ -110,16 +110,15 @@ function runPreAgentHook(options) {
         ].filter((entry) => entry !== null), evidence: { action: 'hook pre-agent', editor: options.editor, promptSignals, promptScopedNextCommand: promptNextCommand, frameworkStatus: status, instructions: frameworkSignal ? frameworkDevelopmentInstructions() : [] } });
 }
 function runPreToolHook(options) {
+    return withPreToolLockSnapshot(() => evaluatePreToolHook(options));
+}
+function evaluatePreToolHook(options) {
     const toolFiles = uniqueSorted([...options.files, ...extractFilesFromPayload(options.stdinPayload), ...extractFilesFromCommand(options.command ?? '')]);
     const toolCommand = options.command ?? extractCommandFromPayload(options.stdinPayload);
     const gitCommitIntent = /\bgit(?:\.exe)?\s+commit\b/i.test(toolCommand ?? '');
     const hookIdentity = attributeHookIdentity(options.cwd, readHookAgentIdentity(options.stdinPayload));
     if (isReadOnlyFastPathEligible(options.toolName, toolCommand)) {
         return makeResult({ ok: true, command: 'integration', cwd: options.cwd, messages: [message('info', 'ATM_INTEGRATION_PRE_TOOL_OK', 'ATM pre-tool hook passed (read-only tool).', { editor: options.editor, toolName: options.toolName, fastPath: 'read-only-tool' })], evidence: { action: 'hook pre-tool', editor: options.editor, toolName: options.toolName, toolFiles, fastPath: 'read-only-tool', hookIdentity } });
-    }
-    // A look-only shell command still passes the restricted-execution gateway before it skips repository inspection.
-    if (options.command === toolCommand && classifyFastPathPreTool(options.stdinPayload) === 'look-only-command' && !evaluatePreToolExecution(toolCommand, options.editor, options.cwd)) {
-        return makeResult({ ok: true, command: 'integration', cwd: options.cwd, messages: [message('info', 'ATM_INTEGRATION_PRE_TOOL_OK', 'ATM pre-tool hook passed (look-only command).', { editor: options.editor, toolName: options.toolName, fastPath: 'look-only-command' })], evidence: { action: 'hook pre-tool', editor: options.editor, toolName: options.toolName, toolFiles, fastPath: 'look-only-command', hookIdentity } });
     }
     // Only a commit's verdict depends on the repo-wide dirty set; every other check reads the tool's declared files.
     const status = createFrameworkModeStatus({ cwd: options.cwd, files: toolFiles, targetRepo: options.targetRepo, declaredFilesOnly: !gitCommitIntent, inferTargetRepo: gitCommitIntent || targetRepoCanChangeVerdict(toolFiles, options.cwd) });
@@ -131,7 +130,8 @@ function runPreToolHook(options) {
     const planningClosureFiles = status.mode === 'cross-repo-target-required' && isMutatingToolIntent(options.toolName, toolCommand) ? toolFiles.map((entry) => normalizePathForRepoRoot(entry, options.cwd)).filter(isPlanningClosureSurface) : [];
     const hasFrameworkTempClaim = status.activeLocks.some((entry) => /\/ATM-FRAMEWORK-TEMP-[^/]+\.lock\.json$/i.test(entry));
     const gitHooks = inspectGitHooks(frameworkRoot ?? options.cwd, { frameworkRequired: frameworkRoot !== null });
-    const promptScopedContext = resolvePromptScopedTaskContext(options.cwd, { prompt: options.prompt });
+    // Without a prompt there is no task intent, and every prompt-scope verdict below requires one.
+    const promptScopedContext = options.prompt?.trim() ? resolvePromptScopedTaskContext(options.cwd, { prompt: options.prompt }) : { taskIntent: null, promptScope: null };
     const promptScope = promptScopedContext.promptScope;
     const activeQuickfixLock = readActiveQuickfixLock(options.cwd);
     const quickfixAllowedPaths = activeQuickfixLock?.allowedFiles ?? [];
@@ -473,13 +473,7 @@ function shouldSkipHookStdin(argv) {
  * Windows and silently drops the editor payload (tool name, files, command).
  */
 export function readHookInvocationStdinPayload(argv) {
-    if (shouldSkipHookStdin(argv))
-        return Promise.resolve(null);
-    // The onefile launcher reads stdin for its fast path and hands the text on.
-    const preread = globalThis.__atmHookStdinText;
-    if (preread !== undefined)
-        return Promise.resolve(parseStdinJsonFromText(preread));
-    if (process.stdin.isTTY)
+    if (shouldSkipHookStdin(argv) || process.stdin.isTTY)
         return Promise.resolve(null);
     const configured = Number(process.env.ATM_HOOK_STDIN_TIMEOUT_MS);
     const timeoutMs = Number.isFinite(configured) && configured > 0 ? configured : HOOK_STDIN_ASYNC_TIMEOUT_MS;
@@ -702,13 +696,11 @@ function normalizePathForRepoRoot(value, repoRoot) {
  */
 function targetRepoCanChangeVerdict(files, cwd) {
     return files.some((entry) => {
-        const relative = normalizePathForRepoRoot(entry, cwd);
-        if (isPlanningClosureSurface(relative) || isAtmCriticalNonDocSurface(relative))
+        if (isPlanningClosureSurface(normalizePathForRepoRoot(entry, cwd)))
             return true;
-        if (!path.isAbsolute(relative))
-            return false;
-        const segments = relative.split('/');
-        return segments.some((_, index) => isAtmCriticalNonDocSurface(segments.slice(index).join('/'))) && path.relative(path.resolve(cwd), path.resolve(relative)).startsWith('..');
+        // Critical relative to a repository we have not looked for yet: try every ancestor as its root.
+        const segments = path.resolve(cwd, entry).replace(/\\/g, '/').split('/');
+        return isAtmCriticalNonDocSurface(normalizeRelativePath(entry)) || segments.some((_, index) => isAtmCriticalNonDocSurface(segments.slice(index).join('/')));
     });
 }
 function isPlanningClosureSurface(value) {
