@@ -5,9 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { inferFrameworkTargetRepoFromTasks } from '../../packages/cli/src/commands/framework-development/closure-packet-schema/implementation.ts';
-import { taskScanCachePath } from '../../packages/cli/src/commands/framework-development/task-scan-cache.ts';
+import { ledgerMatchCachePath, taskScanCachePath } from '../../packages/cli/src/commands/framework-development/task-scan-cache.ts';
 import { readActiveTaskDirectionLocks, withPreToolLockSnapshot } from '../../packages/cli/src/commands/task-direction/active-locks.ts';
-import { ledgerMatchCachePath } from '../../packages/cli/src/commands/framework-development/task-scan-cache.ts';
 
 // The pre-tool speedups must never answer differently from a full read,
 // and a subagent must not write a file only a sibling subagent's task covers.
