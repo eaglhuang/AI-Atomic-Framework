@@ -33,8 +33,6 @@ export default defineCommandSpec({
     { flag: '--wip-commit', summary: 'For tasks release: commit dirty in-scope WIP files as a non-delivery preservation commit before releasing.', subcommands: ['release'] },
     { flag: '--discard-wip', summary: 'For tasks release: discard dirty in-scope WIP files with an auditable discard receipt before releasing.', subcommands: ['release'] },
     { flag: '--staged', summary: 'Run tasks audit in staged/pre-commit mode.' },
-    { flag: '--full', summary: 'For tasks audit: print the complete findings list instead of the compact summary. Blocking findings are always printed in full.' },
-    { flag: '--out', value: 'path', summary: 'For tasks audit: write the complete report JSON to this one file, overwritten on every run.' },
     { flag: '--summary', summary: 'For tasks audit: emit the read-only atm.taskReadProjection.v1 row set with the default field set instead of findings.' },
     { flag: '--fields', value: 'names', summary: 'For tasks audit: comma-separated projection fields (taskId, status, claimState, owner, lastTransitionAt, residueBucket, nextActionCode, planningStatus, partialClose). Unknown fields fail closed.' },
     { flag: '--tasks', value: 'ids', summary: 'For tasks audit projection: comma-separated task ids to project. Mutually exclusive with --series and --all.' },

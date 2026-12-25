@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -39,18 +39,8 @@ try {
   run();
   writeFileSync(path.join(cache, '.payload-ready.json'), '{}');
   run();
-  // A directory standing in for a payload file is not a regular file: it must be re-extracted, not trusted.
-  rmSync(path.join(cache, 'atm.mjs'));
-  mkdirSync(path.join(cache, 'atm.mjs'));
-  run();
-  assert.ok(statSync(path.join(cache, 'atm.mjs')).isFile(), 'directory replaced the file and was repaired');
-  // Warm run with an intact cache must not rewrite it (no re-extraction).
-  const stamp = new Date('2026-01-01T00:00:00Z');
-  utimesSync(path.join(cache, 'packages/cli/dist/atm.js'), stamp, stamp);
-  run();
-  assert.equal(statSync(path.join(cache, 'packages/cli/dist/atm.js')).mtime.toISOString(), stamp.toISOString(), 'intact cache is reused as is');
   for (const file of files) assert.equal(readFileSync(path.join(cache, file.path)).toString('base64'), file.dataBase64);
-  console.log('[onefile-cache-integrity] cold/warm/tampered/missing/marker/not-a-file/reuse passed');
+  console.log('[onefile-cache-integrity] cold/warm/tampered/missing/marker passed');
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }

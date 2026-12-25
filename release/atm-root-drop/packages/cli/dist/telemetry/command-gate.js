@@ -12,9 +12,7 @@ export function recordCommandGateTelemetry(cwd, commandName, startedAt, result, 
     const error = result.messages?.find(entry => entry.level === 'error');
     const gateResult = result.ok ? 'pass' : error ? 'block'
         : result.messages?.some(entry => entry.level === 'warn') ? 'warn' : 'block';
-    const hookIdentity = result.evidence?.hookIdentity;
     return emitGateTelemetryEvent(cwd, {
-        agentId: hookIdentity?.agentId ?? null, sessionId: hookIdentity?.sessionId ?? null,
         gate: commandName, checkId: commandGateCheckId(commandName), result: gateResult,
         reasonClass: error?.code ?? gateResult, errorCode: error?.code ?? null,
         durationMs: Number(process.hrtime.bigint() - startedAt) / 1_000_000,

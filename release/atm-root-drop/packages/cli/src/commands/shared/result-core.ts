@@ -318,7 +318,7 @@ function hasBlockedActionSignal(result: CommandResult): boolean {
 }
 
 function resolveSeverityFromResult(result: CommandResult, exitCode: number): CliResultSeverity {
-  if (exitCode === 2 && result.evidence?.enforceHostBlock !== true) {
+  if (exitCode === 2) {
     return 'usage-error';
   }
   if (!result.ok) {
@@ -342,10 +342,6 @@ export function resolveCommandExitCode(input: {
   }
   if (input.ok) {
     return 0;
-  }
-  // Editor hook hosts stop a tool call only on exit code 2.
-  if (input.evidence?.enforceHostBlock === true) {
-    return 2;
   }
   const errorCodes = collectMessageCodes(input.messages ?? [], 'error');
   if (errorCodes.some((code) => USAGE_ERROR_MESSAGE_CODES.has(code))) {

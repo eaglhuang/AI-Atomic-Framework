@@ -137,8 +137,6 @@ export function emitGateTelemetryEvent(cwd, input) {
             durationMs: Math.max(0, input.durationMs ?? 0),
             actorId: input.actorId ?? process.env.ATM_ACTOR_ID ?? 'unknown',
             runId,
-            agentId: input.agentId ?? null,
-            sessionId: input.sessionId ?? null,
             correlationId: input.correlationId ?? `corr-${randomUUID()}`,
             laneSessionId: input.laneSessionId ?? process.env.ATM_LANE_SESSION_ID ?? null,
             taskId: input.taskId ?? null,

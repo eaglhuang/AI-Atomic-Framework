@@ -132,15 +132,66 @@ export function openTaskScanSession(root: string, ignoredDirectories: ReadonlySe
       if (!existsSync(path.join(root, '.atm', 'runtime'))) return;
       // Sections this run did not need stay as they were; they are re-checked when next used.
       const body = JSON.stringify({ schemaId, identity, createdAt: next.createdAt, sections: { ...previous?.sections, ...next.sections } });
-      const temporary = `${cacheFile}.${process.pid}.tmp`;
-      try {
-        ensureSelfIgnoredDirectory(path.dirname(cacheFile));
-        writeFileSync(temporary, `${digest(body)}\n${body}`, 'utf8');
-        renameSync(temporary, cacheFile);
-      } catch {
-        // A scan that cannot be saved is only slower next time.
-        rmSync(temporary, { force: true });
-      }
+      saveIndex(cacheFile, body);
     }
   };
+}
+
+// Sits under the protected `task-scan-index` prefix, so editor tools cannot write it.
+export const ledgerMatchCachePath = '.atm/runtime/cache/task-scan-index.locks.json';
+// [mtimeMs, ctimeMs, size, readAt, matches]
+type MatchEntry = [number, number, number, number, boolean];
+
+/**
+ * Names of the top-level ledger JSON files that may match. The directory is always
+ * listed and every file stat'ed; only a file proven unchanged is answered from the
+ * index. Anything unreadable or unparsable is returned, so the caller opens it.
+ */
+export function listLedgerFilesMatching(root: string, directory: string, matches: (text: string) => boolean): readonly string[] {
+  const now = Date.now();
+  const cacheFile = path.join(root, ledgerMatchCachePath);
+  const identity = digest(path.resolve(directory));
+  let previous: { createdAt: number; files: Record<string, MatchEntry> } | null = null;
+  try {
+    const [checksum, body] = readFileSync(cacheFile, 'utf8').split('\n', 2);
+    const parsed = checksum === digest(body) ? JSON.parse(body) : null;
+    const age = now - (parsed?.createdAt ?? NaN);
+    if (parsed?.identity === identity && age >= 0 && age < maxAgeMs && parsed.files) previous = parsed;
+  } catch { /* no usable index: read everything */ }
+  const files: Record<string, MatchEntry> = {};
+  const output: string[] = [];
+  let rereads = 0;
+  let changed = previous === null;
+  for (const name of readdirSync(directory)) {
+    if (!name.endsWith('.json')) continue;
+    const absolutePath = path.join(directory, name);
+    const stats = statOrNull(absolutePath);
+    const cached = previous?.files[name];
+    let entry = cached;
+    if (!stats || !entry || entry[2] !== stats.size || !unchanged(stats, entry[0], entry[1], entry[3])) {
+      let matched = true;
+      try { matched = matches(readFileSync(absolutePath, 'utf8')); } catch { /* let the caller decide */ }
+      entry = [stats?.mtimeMs ?? 0, stats?.ctimeMs ?? 0, stats?.size ?? -1, now, matched];
+      rereads += 1;
+      if (!cached || cached[4] !== matched) changed = true;
+    }
+    files[name] = entry;
+    if (entry[4]) output.push(name);
+  }
+  if ((changed || rereads >= resaveAfterRereads) && existsSync(path.join(root, '.atm', 'runtime'))) {
+    saveIndex(cacheFile, JSON.stringify({ identity, createdAt: previous?.createdAt ?? now, files }));
+  }
+  return output;
+}
+
+function saveIndex(cacheFile: string, body: string): void {
+  const temporary = `${cacheFile}.${process.pid}.tmp`;
+  try {
+    ensureSelfIgnoredDirectory(path.dirname(cacheFile));
+    writeFileSync(temporary, `${digest(body)}\n${body}`, 'utf8');
+    renameSync(temporary, cacheFile);
+  } catch {
+    // A scan that cannot be saved is only slower next time.
+    rmSync(temporary, { force: true });
+  }
 }

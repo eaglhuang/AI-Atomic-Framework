@@ -6,11 +6,10 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { inferFrameworkTargetRepoFromTasks } from '../../packages/cli/src/commands/framework-development/closure-packet-schema/implementation.ts';
 import { taskScanCachePath } from '../../packages/cli/src/commands/framework-development/task-scan-cache.ts';
-import { classifyFastPathPreTool } from '../../packages/cli/src/commands/integration-hooks/pre-tool-fast-path.ts';
-import { describeRestrictedExecutionAdapterCapability, evaluateRestrictedExecution } from '../../packages/core/src/team-agents/restricted-execution-gateway.ts';
-import { renderOnefileFastPreToolRuntime } from '../../scripts/onefile-fast-pre-tool-runtime.ts';
+import { readActiveTaskDirectionLocks, withPreToolLockSnapshot } from '../../packages/cli/src/commands/task-direction/active-locks.ts';
+import { ledgerMatchCachePath } from '../../packages/cli/src/commands/framework-development/task-scan-cache.ts';
 
-// The pre-tool fast path must never let through what the full check would stop,
+// The pre-tool speedups must never answer differently from a full read,
 // and a subagent must not write a file only a sibling subagent's task covers.
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -26,36 +25,7 @@ process.exitCode = await runCli(['integration', 'hook', 'pre-tool', '--editor', 
   return { status: child.status ?? -1, result: JSON.parse(child.stdout || child.stderr) };
 }
 
-const lookOnly = [
-  'git status', 'git status --short', 'git log --oneline -5', 'git log --format=%H -n 3', 'git diff --stat HEAD~1',
-  'git diff -- packages/cli/src/atm.ts', 'git show HEAD:package.json', 'ls -la packages', 'cat README.md', 'head -n 20 a.txt', 'tail -5 a.txt', 'wc -l a.txt', 'pwd'
-];
-const notLookOnly = [
-  'git diff --output=x', 'git diff --out=x', 'git log --output x', 'git diff --ext-diff', 'git show --textconv HEAD', 'git -c core.pager=x log', 'git -C .. status',
-  'git add -A', 'git commit -m x', 'git push', 'git reset --hard', 'git checkout -- a', 'git stash', 'git branch -D x', 'git fetch',
-  'cat a > b', 'cat a >> b', 'cat a | tee b', 'ls; rm -rf .', 'ls && rm x', 'ls || rm x', 'ls & rm x', 'cat $(rm x)', 'cat `rm x`', 'cat "$F"', "cat 'a'", 'cat <(rm x)',
-  'ls\nrm x', 'ls *', 'cat a\\ b', 'ls {a,b}', 'FOO=1 ls', './ls', 'sed -i s/a/b/ f', 'find . -delete', 'rm x', 'node x.js', 'sudo ls', 'tail -f a', 'LS'
-];
-
-function testClassifier() {
-  for (const command of lookOnly) assert.equal(classifyFastPathPreTool(bash(command)), 'look-only-command', command);
-  for (const command of notLookOnly) assert.equal(classifyFastPathPreTool(bash(command)), null, command);
-  assert.equal(classifyFastPathPreTool({ tool_name: 'Read', tool_input: { file_path: 'a' } }), 'read-only-tool');
-  for (const payload of [
-    null, {}, { tool_name: 'Edit', tool_input: { file_path: 'a' } }, { tool_name: 'Read', tool_input: { command: 'git add -A' } },
-    { tool_name: 'SomeNewTool' }, { tool_name: 'Bash', tool_input: {} }, { tool_name: 'Bash', command: 'ls', tool_input: { command: 'rm x' } }
-  ]) assert.equal(classifyFastPathPreTool(payload), null, JSON.stringify(payload));
-  // The launcher embeds the function source, so it must stay self-contained.
-  const embedded = new Function(`${renderOnefileFastPreToolRuntime()}\nreturn classifyFastPathPreTool;`)() as typeof classifyFastPathPreTool;
-  for (const command of [...lookOnly, ...notLookOnly]) assert.equal(embedded(bash(command)), classifyFastPathPreTool(bash(command)), command);
-  // The launcher skips the restricted-execution gateway, so nothing it accepts may be something the gateway denies.
-  const adapterCapability = describeRestrictedExecutionAdapterCapability('claude-code');
-  for (const command of lookOnly) {
-    const [executable, ...argv] = command.split(' ');
-    assert.notEqual(evaluateRestrictedExecution({ actor: 'claude-code', executionClass: 'editor-pre-tool', executable, argv, cwd: repoRoot, adapterCapability }).decision, 'deny', command);
-  }
-  console.log(`ok classifier accepts ${lookOnly.length} look-only forms and sends ${notLookOnly.length} bypass attempts to the full check`);
-}
+const lookOnly = ['git status', 'git diff --stat HEAD~1', 'cat README.md'];
 
 function fixture(): string {
   const root = mkdtempSync(path.join(os.tmpdir(), 'atm-pre-tool-agents-'));
@@ -70,17 +40,64 @@ function fixture(): string {
 }
 
 function testFullPathVerdicts(root: string) {
-  for (const command of lookOnly.slice(0, 3)) {
-    const { status, result } = hook(root, bash(command));
-    assert.equal(status, 0, command);
-    assert.equal(result.evidence.fastPath, 'look-only-command', command);
+  for (const command of lookOnly) {
+    const { result } = hook(root, bash(command));
+    assert.equal(result.evidence.fastPath, undefined, command);
+    assert.ok(result.evidence.frameworkStatus, `${command} takes the full check`);
   }
   for (const command of ['git status; git add -A', 'ls && git push']) {
     const { status, result } = hook(root, bash(command));
     assert.notEqual(status, 0, command);
     assert.equal(result.messages[0].code, 'ATM_RAW_GIT_MUTATION_BLOCKED', command);
   }
-  console.log('ok chained raw git stays blocked behind a look-only prefix');
+  console.log('ok look-only commands are checked like any other and chained raw git stays blocked');
+}
+
+// The indexed ledger read inside a pre-tool verdict must equal the full read after every change.
+async function testLockIndexFollowsTheLedger() {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'atm-lock-index-'));
+  try {
+    const tasks = path.join(root, '.atm', 'history', 'tasks');
+    mkdirSync(tasks, { recursive: true });
+    mkdirSync(path.join(root, '.atm', 'runtime'), { recursive: true });
+    const ledger = path.join(tasks, 'TASK-L-0001.json');
+    const write = (actorId: string, file = ledger) => {
+      const taskId = path.basename(file, '.json');
+      writeFileSync(file, JSON.stringify({ workItemId: taskId, claim: { actorId, leaseId: 'l', claimedAt: new Date().toISOString(), heartbeatAt: new Date().toISOString(), ttlSeconds: 3600, files: ['src/a.ts'], state: 'active' },
+        taskDirectionLock: { schemaId: 'atm.taskDirectionLock.v1', specVersion: '0.1.0', taskId, actorId, allowedFiles: ['src/a.ts'], planningReadOnlyPaths: [], planningMirrorPaths: [], allowPlanningMirror: false, status: 'active', createdAt: '2026-01-01T00:00:00.000Z' } }));
+    };
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 2100));
+    const cache = path.join(root, ledgerMatchCachePath);
+    const holders = (expected: string[], label: string) => {
+      const indexed = withPreToolLockSnapshot(() => readActiveTaskDirectionLocks(root));
+      assert.deepEqual(indexed, readActiveTaskDirectionLocks(root), label);
+      assert.deepEqual(indexed.map((lock) => lock.actorId).sort(), expected, label);
+    };
+    writeFileSync(ledger, JSON.stringify({ workItemId: 'TASK-L-0001' }));
+    await settle();
+    holders([], 'no lock');
+    assert.ok(existsSync(cache), 'the ledger is indexed');
+    write('actor-a');
+    holders(['actor-a'], 'a lock added to an indexed file is seen');
+    await settle();
+    holders(['actor-a'], 'indexed lock');
+    const before = statSync(ledger);
+    write('actor-z');
+    utimesSync(ledger, before.atime, before.mtime);
+    holders(['actor-z'], 'a same-size edit with a restored mtime is seen');
+    write('actor-b', path.join(tasks, 'TASK-L-0002.json'));
+    holders(['actor-b', 'actor-z'], 'a new ledger file is seen');
+    rmSync(ledger);
+    holders(['actor-b'], 'a removed ledger file is not remembered');
+    await settle();
+    writeFileSync(cache, 'not a cache');
+    holders(['actor-b'], 'a damaged index falls back to the full read');
+    writeFileSync(cache, readFileSync(cache, 'utf8').replaceAll('true]', 'false]'));
+    holders(['actor-b'], 'an edited index fails its checksum');
+    console.log('ok the lock index follows added, edited and removed ledger entries');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 }
 
 function testSiblingAgentLocks(root: string) {
@@ -177,16 +194,18 @@ function testPlanningClosureStillBlockedWithLazyTargetScan(root: string) {
     writeFileSync(path.join(root, '.atm', 'history', 'tasks', 'TASK-AG-0009.json'), JSON.stringify({ workItemId: 'TASK-AG-0009', status: 'open', target_repo: framework }));
     const { result } = hook(root, { tool_name: 'Edit', tool_input: { file_path: path.join(root, 'docs/x.task.md') } });
     assert.equal(result.messages[0].code, 'ATM_INTEGRATION_PRE_TOOL_TARGET_REPO_CLOSURE_REQUIRED');
-    const inTarget = hook(root, { tool_name: 'Edit', tool_input: { file_path: path.join(framework, 'packages/core/x.ts') } });
-    assert.equal(inTarget.result.evidence.frameworkStatus.mode, 'cross-repo-target-required', 'target-repo critical files still infer the target');
+    for (const file of [path.join(framework, 'packages/core/x.ts'), path.relative(root, path.join(framework, 'packages/core/x.ts'))]) {
+      const inTarget = hook(root, { tool_name: 'Edit', tool_input: { file_path: file } });
+      assert.equal(inTarget.result.evidence.frameworkStatus.mode, 'cross-repo-target-required', 'target-repo critical files still infer the target');
+    }
     console.log('ok planning-closure and target-repo edits still infer the framework target');
   } finally {
     rmSync(framework, { recursive: true, force: true });
   }
 }
 
-testClassifier();
 await testTaskScanCacheFollowsTheLedger();
+await testLockIndexFollowsTheLedger();
 const root = fixture();
 try {
   testFullPathVerdicts(root);
