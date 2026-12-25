@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { withSealedBuildLog } from './sealed-build-log-sink.ts';
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, rmdirSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, rmdirSync, statfsSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
@@ -24,7 +24,23 @@ import { computeBuildInputsTreeHash } from './runner-input-tree.ts';
 import { assertSealedRunnerClaimLifetime, captureSealedRunnerPublicationSnapshot, resolveSealedRunnerPublication } from './sealed-runner-publication.ts';
 import { hydrateSealedPackageDist, releaseSealedRunnerSteward, syncSealedBuildArtifacts, writeSealedBuildMetadata } from './sealed-runner-artifact-lifecycle.ts';
 import { hydrateVerifiedRootDropBase } from './build-root-drop-release.ts';
+import {
+  addSparseSealedWorktree,
+  cleanupStaleSealedBuildWorktrees,
+  removeTreeWithoutFollowingLinks,
+  sealedBuildDiskShortfall,
+  unlinkWorktreeNodeModulesLink
+} from './sealed-runner-worktree-hygiene.ts';
 export { computeBuildInputsTreeHash } from './runner-input-tree.ts';
+export {
+  addSparseSealedWorktree,
+  cleanupStaleSealedBuildWorktrees,
+  removeTreeWithoutFollowingLinks,
+  sealedBuildDiskShortfall,
+  SEALED_BUILD_MIN_FREE_BYTES,
+  SEALED_BUILD_SPARSE_EXCLUDES,
+  unlinkWorktreeNodeModulesLink
+} from './sealed-runner-worktree-hygiene.ts';
 
 export type BuildTarget = 'full' | 'packages' | 'root-drop' | 'onefile';
 export type BuildDecision = 'built' | 'cacheHitSkip' | 'incrementalBuild' | 'fullRebuild';
@@ -41,43 +57,6 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const invokedAsCli = process.argv[1] !== undefined
   && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url;
 const releaseManifestPaths = [path.join('release', 'atm-root-drop', 'release-manifest.json'), path.join('release', 'atm-onefile', 'release-manifest.json')] as const;
-
-/**
- * Remove a path without following directory junctions/symlinks.
- * Windows sealed builds link worktree/node_modules -> host node_modules via
- * junction; recursive rmSync would traverse into the host tree and wipe it.
- */
-export function removeTreeWithoutFollowingLinks(targetPath: string): void {
-  let stats;
-  try {
-    stats = lstatSync(targetPath);
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException | undefined)?.code;
-    if (code === 'ENOENT') return;
-    throw error;
-  }
-
-  if (stats.isSymbolicLink()) {
-    unlinkSync(targetPath);
-    return;
-  }
-
-  if (stats.isDirectory()) {
-    for (const entry of readdirSync(targetPath)) {
-      removeTreeWithoutFollowingLinks(path.join(targetPath, entry));
-    }
-    try {
-      rmdirSync(targetPath);
-    } catch {
-      // Fall back for non-empty races; still never follow links.
-      rmSync(targetPath, { recursive: false, force: true });
-    }
-    return;
-  }
-
-  unlinkSync(targetPath);
-}
-
 export function isReparsePointOrSymlink(targetPath: string): boolean {
   try {
     return lstatSync(targetPath).isSymbolicLink();
@@ -104,6 +83,8 @@ function runValidationOnlyBuild(buildTarget: BuildTarget): void {
   if (!sealedSourceSha) fail('Unable to resolve sealed source SHA from HEAD.', 1);
   const buildInputsTreeHash = timePhase(timings, 'inputHashCalculationMs', () => computeBuildInputsTreeHash(repoRoot, sealedSourceSha));
   const canonicalBefore = captureRunnerBuildOutputSnapshot({ cwd: repoRoot, buildTarget });
+  const diskShortfall = sealedBuildDiskShortfall(repoRoot);
+  if (diskShortfall) fail(diskShortfall, 1);
   const worktreeRoot = path.join(repoRoot, '.atm-temp', 'sealed-runner-validation', `${process.pid}-${sealedSourceSha.slice(0, 12)}`);
   removeTreeWithoutFollowingLinks(worktreeRoot);
   mkdirSync(path.dirname(worktreeRoot), { recursive: true });
@@ -249,13 +230,16 @@ function runSealedBuild(buildTarget: BuildTarget): void {
     ? `diff planner selected ${incrementalPlan.affectedPackages.length} affected package(s)`
     : (incrementalPlan.unsafeReasons[0] ?? cacheDecision.reason);
 
+  cleanupStaleSealedBuildWorktrees({ repoRoot });
+  const diskShortfall = sealedBuildDiskShortfall(repoRoot);
+  if (diskShortfall) fail(diskShortfall, 1);
   const worktreeRoot = path.join(repoRoot, '.atm-temp', 'sealed-runner-build', `${process.pid}-${sealedSourceSha.slice(0, 12)}`);
   removeTreeWithoutFollowingLinks(worktreeRoot);
   mkdirSync(path.dirname(worktreeRoot), { recursive: true });
   let tsBuildCache: TsBuildCacheSummary | null = null;
   let rootDropOverlayReady = false;
   try {
-    timePhase(timings, 'worktreeSetupMs', () => runGit(repoRoot, ['worktree', 'add', '--detach', worktreeRoot, sealedSourceSha]));
+    timePhase(timings, 'worktreeSetupMs', () => addSparseSealedWorktree(repoRoot, worktreeRoot, sealedSourceSha));
     linkNodeModules(worktreeRoot);
     if (buildDecision === 'incrementalBuild') {
       hydrateSealedPackageDist({ cwd: repoRoot, worktreeRoot, removeTree: removeTreeWithoutFollowingLinks });
@@ -496,18 +480,6 @@ export function inspectBuildCache(input: {
 }
 
 export function shouldAutoReleaseRunnerSyncSteward(env: NodeJS.ProcessEnv = process.env): boolean { return env.ATM_RUNNER_SYNC_AUTO_RELEASE !== '0'; }
-
-export function unlinkWorktreeNodeModulesLink(worktreeRoot: string): void {
-  const linkedModules = path.join(worktreeRoot, 'node_modules');
-  try {
-    if (lstatSync(linkedModules).isSymbolicLink()) {
-      unlinkSync(linkedModules);
-    }
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT') return;
-    throw error;
-  }
-}
 
 function runInnerBuild(buildTarget: BuildTarget): void {
   if (buildTarget === 'full' || buildTarget === 'packages') {
