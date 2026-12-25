@@ -1,7 +1,8 @@
 import { execFile, execFileSync } from 'node:child_process';
-import { closeSync, openSync, readSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { closeSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { StringDecoder } from 'node:string_decoder';
 import { readTaskLedgerPolicy } from '../task-ledger.js';
 // Scope resolution for `tasks audit --changed-only`. It over-approximates what one
 // session changed, and falls back to the full audit whenever it cannot tell.
@@ -163,12 +164,22 @@ function parseHookPayload(text) {
         return null;
     }
 }
+/** Scan cache: bytes before the last newline already folded into the cached result. */
+const SCAN_CACHE_VERSION = 1;
+const SCAN_FINGERPRINT_BYTES = 4096;
+const NEWLINE_BYTE = 0x0a;
+// JSON.stringify writes no spaces, and an unescaped quote after "tool_use" only closes a string value.
+// Lines without this marker hold no tool_use block, so they are never parsed for edits.
+const TOOL_USE_MARKER = Buffer.from('tool_use"');
+const TIMESTAMP_KEY = Buffer.from('"timestamp"');
 /**
  * Streams a transcript (JSONL) in fixed-size chunks, so files over 2 GB are read too.
- * Each complete line is parsed as one record, exactly as a whole-file parse would.
- * Unparsable lines are skipped. A read failure returns `ok: false` with the cause.
+ * Lines are split on raw bytes and only lines that can hold an edit are parsed as JSON.
+ * The earliest timestamp is taken from every `"timestamp"` key, so it is never later than
+ * a whole-file parse would find. Unparsable lines are skipped. A read failure returns `ok: false`.
+ * A scan cache (keyed by path) lets a later call read only the bytes appended since the last one.
  */
-export function readSessionTranscript(transcriptPath, chunkBytes = SESSION_READ_CHUNK_BYTES) {
+export function readSessionTranscript(transcriptPath, chunkBytes = SESSION_READ_CHUNK_BYTES, cacheDir = defaultScanCacheDir()) {
     let fd;
     try {
         fd = openSync(transcriptPath, 'r');
@@ -176,35 +187,32 @@ export function readSessionTranscript(transcriptPath, chunkBytes = SESSION_READ_
     catch (error) {
         return unreadable(transcriptPath, error);
     }
-    const state = { startedAt: Number.POSITIVE_INFINITY, editedFiles: [] };
     try {
-        const buffer = Buffer.allocUnsafe(chunkBytes);
-        // StringDecoder keeps a multi-byte character that is split across two chunks intact.
-        const decoder = new StringDecoder('utf8');
-        // Pieces of the line that is still open at the end of the current chunk.
-        let open = [];
-        const feed = (text) => {
-            let start = 0;
-            for (let newline = text.indexOf('\n', start); newline !== -1; newline = text.indexOf('\n', start)) {
-                open.push(text.slice(start, newline));
-                consumeLine(open.join(''), state);
-                open = [];
-                start = newline + 1;
-            }
-            if (start < text.length)
-                open.push(text.slice(start));
-        };
-        let position = 0;
-        for (;;) {
-            const bytesRead = readSync(fd, buffer, 0, chunkBytes, position);
-            if (bytesRead === 0)
-                break;
-            position += bytesRead;
-            feed(decoder.write(buffer.subarray(0, bytesRead)));
+        const size = fstatSync(fd).size;
+        const cacheFile = cacheDir ? path.join(cacheDir, `${sha256Hex(path.resolve(transcriptPath))}.json`) : null;
+        const cached = cacheFile ? loadScanCache(cacheFile, transcriptPath, fd, size) : null;
+        const base = cached
+            ? { startedAt: cached.startedAt, editedFiles: cached.editedFiles }
+            : { startedAt: Number.POSITIVE_INFINITY, editedFiles: new Set() };
+        const { committed, pending } = scanTranscript(fd, cached ? cached.committed : 0, chunkBytes, base);
+        // The unterminated last line counts for this read only; the cache stops before it.
+        const tail = { startedAt: Number.POSITIVE_INFINITY, editedFiles: new Set() };
+        if (pending.length > 0)
+            consumeLine(Buffer.concat(pending), tail);
+        if (cacheFile && (!cached || cached.committed !== committed)) {
+            saveScanCache(cacheFile, transcriptPath, fd, committed, base);
         }
-        feed(decoder.end());
-        if (open.length > 0)
-            consumeLine(open.join(''), state);
+        const startedAt = Math.min(base.startedAt, tail.startedAt);
+        if (!Number.isFinite(startedAt)) {
+            return { ok: false, reason: `session transcript is unreadable or carries no timestamp: ${transcriptPath}` };
+        }
+        return {
+            ok: true,
+            session: {
+                startedAt: new Date(startedAt).toISOString(),
+                editedFiles: [...base.editedFiles, ...tail.editedFiles]
+            }
+        };
     }
     catch (error) {
         return unreadable(transcriptPath, error);
@@ -212,18 +220,49 @@ export function readSessionTranscript(transcriptPath, chunkBytes = SESSION_READ_
     finally {
         closeSync(fd);
     }
-    return Number.isFinite(state.startedAt)
-        ? { ok: true, session: { startedAt: new Date(state.startedAt).toISOString(), editedFiles: state.editedFiles } }
-        : { ok: false, reason: `session transcript is unreadable or carries no timestamp: ${transcriptPath}` };
 }
-function unreadable(transcriptPath, error) {
-    const cause = error instanceof Error ? error.message.split('\n')[0] : String(error);
-    return { ok: false, reason: `session transcript is unreadable: ${transcriptPath} (${cause})` };
+function defaultScanCacheDir() {
+    return path.join(os.tmpdir(), 'atm-transcript-scan-cache');
+}
+/** Feeds every complete line from `from` to end of file into `state`. Returns the offset after the last newline. */
+function scanTranscript(fd, from, chunkBytes, state) {
+    const buffer = Buffer.allocUnsafe(chunkBytes);
+    let position = from;
+    let pending = [];
+    let pendingBytes = 0;
+    for (;;) {
+        const bytesRead = readSync(fd, buffer, 0, chunkBytes, position);
+        if (bytesRead === 0)
+            break;
+        const chunk = buffer.subarray(0, bytesRead);
+        let lineStart = 0;
+        let newline = chunk.indexOf(NEWLINE_BYTE, 0);
+        while (newline !== -1) {
+            const head = chunk.subarray(lineStart, newline);
+            consumeLine(pending.length > 0 ? Buffer.concat([...pending, head]) : head, state);
+            pending = [];
+            pendingBytes = 0;
+            lineStart = newline + 1;
+            newline = chunk.indexOf(NEWLINE_BYTE, lineStart);
+        }
+        if (lineStart < bytesRead) {
+            // The chunk buffer is reused, so the open line is copied out.
+            const rest = Buffer.from(chunk.subarray(lineStart));
+            pending.push(rest);
+            pendingBytes += rest.length;
+        }
+        position += bytesRead;
+    }
+    return { committed: position - pendingBytes, pending };
 }
 function consumeLine(line, state) {
+    if (line.indexOf(TOOL_USE_MARKER) === -1) {
+        noteTimestamps(line, state);
+        return;
+    }
     let record;
     try {
-        record = JSON.parse(line);
+        record = JSON.parse(line.toString('utf8'));
     }
     catch {
         return;
@@ -239,8 +278,130 @@ function consumeLine(line, state) {
             continue;
         const file = block.input?.file_path ?? block.input?.notebook_path;
         if (typeof file === 'string')
-            state.editedFiles.push(file);
+            state.editedFiles.add(file);
     }
+}
+/**
+ * Takes the earliest `"timestamp": "..."` value on a line without parsing it. This can also see a
+ * nested timestamp key, which only moves the start earlier, so no changed file is ever dropped.
+ * A value with escapes falls back to a full parse of the line.
+ */
+function noteTimestamps(line, state) {
+    for (let at = line.indexOf(TIMESTAMP_KEY, 0); at !== -1; at = line.indexOf(TIMESTAMP_KEY, at + 1)) {
+        let i = at + TIMESTAMP_KEY.length;
+        while (i < line.length && isJsonSpace(line[i]))
+            i += 1;
+        if (line[i] !== 0x3a)
+            continue;
+        i += 1;
+        while (i < line.length && isJsonSpace(line[i]))
+            i += 1;
+        if (line[i] !== 0x22)
+            continue;
+        const close = line.indexOf(0x22, i + 1);
+        if (close === -1)
+            continue;
+        const raw = line.subarray(i + 1, close);
+        if (raw.indexOf(0x5c) !== -1) {
+            noteExactTimestamp(line, state);
+            return;
+        }
+        const at2 = Date.parse(raw.toString('utf8'));
+        if (at2 < state.startedAt)
+            state.startedAt = at2;
+    }
+}
+function noteExactTimestamp(line, state) {
+    try {
+        const record = JSON.parse(line.toString('utf8'));
+        const at = typeof record?.timestamp === 'string' ? Date.parse(record.timestamp) : Number.NaN;
+        if (at < state.startedAt)
+            state.startedAt = at;
+    }
+    catch {
+        // Not JSON: the exact reader skips this line too.
+    }
+}
+function isJsonSpace(byte) {
+    return byte === 0x20 || byte === 0x09 || byte === 0x0a || byte === 0x0d;
+}
+function sha256Hex(text) {
+    return createHash('sha256').update(text).digest('hex');
+}
+/** Digest of the bytes in [from, to). Null when the file is shorter than `to`. */
+function digestRange(fd, from, to) {
+    const length = to - from;
+    const buffer = Buffer.allocUnsafe(length);
+    let filled = 0;
+    while (filled < length) {
+        const read = readSync(fd, buffer, filled, length - filled, from + filled);
+        if (read === 0)
+            return null;
+        filled += read;
+    }
+    return createHash('sha256').update(buffer).digest('hex');
+}
+function fingerprints(fd, committed) {
+    return {
+        head: digestRange(fd, 0, Math.min(SCAN_FINGERPRINT_BYTES, committed)),
+        tail: digestRange(fd, Math.max(0, committed - SCAN_FINGERPRINT_BYTES), committed)
+    };
+}
+/** A cache is used only when the file still starts and continues where the cached scan stopped. Otherwise null, and the whole file is read. */
+function loadScanCache(cacheFile, transcriptPath, fd, size) {
+    try {
+        const cache = JSON.parse(readFileSync(cacheFile, 'utf8'));
+        const resolved = path.resolve(transcriptPath);
+        if (cache.version !== SCAN_CACHE_VERSION || cache.transcriptPath !== resolved)
+            return null;
+        if (typeof cache.committed !== 'number' || !Number.isSafeInteger(cache.committed) || cache.committed <= 0 || cache.committed > size)
+            return null;
+        if (!Array.isArray(cache.editedFiles) || !cache.editedFiles.every((file) => typeof file === 'string'))
+            return null;
+        if (cache.startedAt !== null && typeof cache.startedAt !== 'number')
+            return null;
+        const now = fingerprints(fd, cache.committed);
+        if (now.head === null || now.tail === null || now.head !== cache.head || now.tail !== cache.tail)
+            return null;
+        return {
+            committed: cache.committed,
+            startedAt: typeof cache.startedAt === 'number' ? cache.startedAt : Number.POSITIVE_INFINITY,
+            editedFiles: new Set(cache.editedFiles)
+        };
+    }
+    catch {
+        return null;
+    }
+}
+/** Best effort. A failed write only means the next read starts from byte 0. */
+function saveScanCache(cacheFile, transcriptPath, fd, committed, state) {
+    try {
+        if (committed <= 0)
+            return;
+        const { head, tail } = fingerprints(fd, committed);
+        if (head === null || tail === null)
+            return;
+        const record = {
+            version: SCAN_CACHE_VERSION,
+            transcriptPath: path.resolve(transcriptPath),
+            committed,
+            head,
+            tail,
+            startedAt: Number.isFinite(state.startedAt) ? state.startedAt : null,
+            editedFiles: [...state.editedFiles]
+        };
+        mkdirSync(path.dirname(cacheFile), { recursive: true });
+        const temp = `${cacheFile}.${process.pid}.tmp`;
+        writeFileSync(temp, JSON.stringify(record), 'utf8');
+        renameSync(temp, cacheFile);
+    }
+    catch {
+        // Ignored on purpose: the cache is an optimization only.
+    }
+}
+function unreadable(transcriptPath, error) {
+    const cause = error instanceof Error ? error.message.split('\n')[0] : String(error);
+    return { ok: false, reason: `session transcript is unreadable: ${transcriptPath} (${cause})` };
 }
 /** Adds the changed-only scope, its limits, and the overdue reminder to an audit result. */
 export function describeChangedAuditResult(result, scope, lastFullAuditAt) {
