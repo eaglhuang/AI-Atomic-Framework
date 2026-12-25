@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { inferFrameworkTargetRepoFromTasks } from '../../packages/cli/src/commands/framework-development/closure-packet-schema/implementation.ts';
+import { taskScanCachePath } from '../../packages/cli/src/commands/framework-development/task-scan-cache.ts';
 import { classifyFastPathPreTool } from '../../packages/cli/src/commands/integration-hooks/pre-tool-fast-path.ts';
 import { describeRestrictedExecutionAdapterCapability, evaluateRestrictedExecution } from '../../packages/core/src/team-agents/restricted-execution-gateway.ts';
 import { renderOnefileFastPreToolRuntime } from '../../scripts/onefile-fast-pre-tool-runtime.ts';
@@ -19,7 +21,7 @@ function hook(cwd: string, payload: unknown): { readonly status: number; readonl
   const script = `const { runCli } = await import(${JSON.stringify(atmEntry)});
 process.exitCode = await runCli(['integration', 'hook', 'pre-tool', '--editor', 'claude-code', '--cwd', ${JSON.stringify(cwd)}, '--json']);`;
   const child = spawnSync(process.execPath, ['--strip-types', '--no-warnings', '--input-type=module', '-e', script], {
-    cwd: repoRoot, input: JSON.stringify(payload), encoding: 'utf8', env: { ...process.env, ATM_HOOK_NO_STDIN: '' }, timeout: 180_000, maxBuffer: 64 * 1024 * 1024
+    cwd: repoRoot, input: JSON.stringify(payload), encoding: 'utf8', env: { ...process.env, ATM_HOOK_NO_STDIN: '', ATM_ACTOR_ID: '', ATM_COMMIT_ACTOR_ID: '' }, timeout: 180_000, maxBuffer: 64 * 1024 * 1024
   });
   return { status: child.status ?? -1, result: JSON.parse(child.stdout || child.stderr) };
 }
@@ -92,6 +94,8 @@ function testSiblingAgentLocks(root: string) {
   const blocked = edit('agent-a', 'src/b.ts');
   assert.equal(blocked.status, 2, 'only exit code 2 stops the tool in the host');
   assert.deepEqual(blocked.result.evidence.siblingConflict.taskIds, ['TASK-AG-0002']);
+  assert.equal(blocked.result.evidence.hookIdentity.actorId, 'actor-a', 'telemetry names the actor this subagent claimed as');
+  assert.equal(edit('agent-c', 'src/a.ts').result.evidence.hookIdentity.actorId, 'unregistered:s1/agent-c');
   assert.equal(edit('agent-c', 'src/a.ts').status, 2, 'an unbound subagent is still not the owner');
   assert.equal(edit('agent-a', 'src/a.ts').status, 0);
   assert.equal(edit('agent-b', 'src/b.ts').status, 0);
@@ -100,6 +104,64 @@ function testSiblingAgentLocks(root: string) {
   const tamper = hook(root, { tool_name: 'Edit', tool_input: { file_path: path.join(root, '.atm/runtime/agent-claim-bindings/x.json') } });
   assert.equal(tamper.result.messages[0].code, 'ATM_PROTECTED_STATE_MANUAL_EDIT_BLOCKED');
   console.log('ok subagent A cannot edit the file only subagent B claimed (exit 2)');
+}
+
+function makeFrameworkRepo(framework: string) {
+  mkdirSync(path.join(framework, 'packages', 'cli', 'src'), { recursive: true });
+  mkdirSync(path.join(framework, 'packages', 'core'), { recursive: true });
+  writeFileSync(path.join(framework, 'package.json'), JSON.stringify({ name: 'ai-atomic-framework' }));
+  writeFileSync(path.join(framework, 'atomic-registry.json'), '{}');
+  writeFileSync(path.join(framework, 'packages', 'core', 'package.json'), JSON.stringify({ name: '@ai-atomic-framework/core' }));
+  writeFileSync(path.join(framework, 'packages', 'cli', 'package.json'), JSON.stringify({ name: '@ai-atomic-framework/cli' }));
+}
+
+// A cached scan must answer exactly like a full one after every kind of ledger change.
+async function testTaskScanCacheFollowsTheLedger() {
+  const adopter = mkdtempSync(path.join(os.tmpdir(), 'atm-scan-cache-'));
+  const framework = mkdtempSync(path.join(os.tmpdir(), 'atm-scan-framework-'));
+  try {
+    makeFrameworkRepo(framework);
+    const tasks = path.join(adopter, '.atm', 'history', 'tasks');
+    mkdirSync(tasks, { recursive: true });
+    mkdirSync(path.join(adopter, '.atm', 'runtime'), { recursive: true });
+    mkdirSync(path.join(adopter, 'docs', 'plan'), { recursive: true });
+    const found = () => inferFrameworkTargetRepoFromTasks(adopter)?.taskId ?? null;
+    // Entries written within the racy window are re-read; wait so the cache is really used.
+    const settle = async () => { await new Promise((resolve) => setTimeout(resolve, 2100)); found(); };
+    const ledger = path.join(tasks, 'TASK-C-0001.json');
+    const write = (status: string) => writeFileSync(ledger, JSON.stringify({ workItemId: 'TASK-C-0001', status, target_repo: framework }));
+    await settle();
+    assert.equal(found(), null);
+    assert.ok(existsSync(path.join(adopter, taskScanCachePath)), 'the scan is indexed');
+    write('open');
+    assert.equal(found(), 'TASK-C-0001', 'an added ledger entry is seen');
+    await settle();
+    const before = statSync(ledger);
+    write('done');
+    utimesSync(ledger, before.atime, before.mtime);
+    assert.equal(found(), null, 'a same-size edit with a restored mtime is seen');
+    write('open');
+    await settle();
+    rmSync(ledger);
+    assert.equal(found(), null, 'a removed entry is not remembered');
+    await settle();
+    const deep = path.join(adopter, 'docs', 'plan', 'tasks');
+    mkdirSync(deep);
+    writeFileSync(path.join(deep, 'TASK-C-0002.task.md'), `---\ntask_id: TASK-C-0002\nstatus: open\ntarget_repo: ${framework}\n---\n`);
+    assert.equal(found(), 'TASK-C-0002', 'a new card in a new directory is seen');
+    await settle();
+    writeFileSync(path.join(adopter, taskScanCachePath), 'not a cache');
+    assert.equal(found(), 'TASK-C-0002', 'a damaged cache falls back to the full scan');
+    const cache = path.join(adopter, taskScanCachePath);
+    writeFileSync(cache, readFileSync(cache, 'utf8').replaceAll('"open"', '"done"'));
+    assert.equal(found(), 'TASK-C-0002', 'an edited cache fails its checksum');
+    rmSync(deep, { recursive: true });
+    assert.equal(found(), null);
+    console.log('ok the task scan cache follows added, edited and removed ledger entries');
+  } finally {
+    rmSync(adopter, { recursive: true, force: true });
+    rmSync(framework, { recursive: true, force: true });
+  }
 }
 
 function testPlanningClosureStillBlockedWithLazyTargetScan(root: string) {
@@ -124,6 +186,7 @@ function testPlanningClosureStillBlockedWithLazyTargetScan(root: string) {
 }
 
 testClassifier();
+await testTaskScanCacheFollowsTheLedger();
 const root = fixture();
 try {
   testFullPathVerdicts(root);

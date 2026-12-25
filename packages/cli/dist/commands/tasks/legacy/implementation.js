@@ -121,9 +121,9 @@ async function runTasksReset(argv) { const options = parseResetOptions(argv); co
 } taskDocument.status = 'open'; taskDocument.owner = actorId; if (options.reason)
     taskDocument.resetReason = options.reason; delete taskDocument.closedAt; delete taskDocument.closedByActor; delete taskDocument.closurePacket; const transitionPath = writeTaskDocumentWithTransition({ cwd: options.cwd, taskPath, taskId: options.taskId, taskDocument, action: 'reset', actorId, previousStatus }); return makeResult({ ok: true, command: 'tasks', cwd: options.cwd, messages: [message('info', 'ATM_TASKS_RESET', `Task ${options.taskId} reset to open.`, { taskId: options.taskId, actorId, previousStatus, status: 'open' })], evidence: { action: 'reset', taskId: options.taskId, actorId, previousStatus, status: 'open', transitionPath } }); }
 export function readDeferredForeignStagedFilesForActiveCloseWindow(cwd, taskId) { return delegatedReadDeferredForeignStagedFilesForActiveCloseWindow(cwd, taskId); }
-function runTasksAudit(argv) {
+async function runTasksAudit(argv) {
     const options = parseAuditOptions(argv);
-    const scope = options.changedOnly ? resolveChangedAuditScope(options.cwd, options.transcriptPath) : null;
+    const scope = options.changedOnly ? await resolveChangedAuditScope(options.cwd, options.transcriptPath) : null;
     const report = auditTasks(options.cwd, scope?.kind === 'changed' ? scope.files : undefined);
     const previous = readTasksAuditSnapshot(options.cwd);
     const summary = summarizeTasksAudit(report, previous);

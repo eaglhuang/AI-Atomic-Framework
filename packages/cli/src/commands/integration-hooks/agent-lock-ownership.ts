@@ -31,6 +31,33 @@ function readBinding(cwd: string, sessionId: string, actorId: string): AgentClai
   try { return JSON.parse(fs.readFileSync(bindingPath(cwd, sessionId, actorId), 'utf8')) as AgentClaimBinding; } catch { return null; }
 }
 
+/**
+ * Who a hook call is, for telemetry only. No permission decision may read this:
+ * an actor that is not in the environment or bound to a claim stays visibly unregistered.
+ */
+export function attributeHookIdentity(cwd: string, identity: HookAgentIdentity): HookAgentIdentity & { readonly actorId: string | null } {
+  const { sessionId, agentId } = identity;
+  const declared = process.env.ATM_ACTOR_ID ?? process.env.ATM_COMMIT_ACTOR_ID;
+  if (declared) return { ...identity, actorId: declared };
+  if (!sessionId) return { ...identity, actorId: null };
+  const bound = agentId ? boundActorId(cwd, sessionId, agentId) : null;
+  return { ...identity, actorId: bound ?? `unregistered:${sessionId.slice(0, 8)}${agentId ? `/${agentId.slice(0, 12)}` : ''}` };
+}
+
+function boundActorId(cwd: string, sessionId: string, agentId: string): string | null {
+  const directory = path.join(cwd, agentClaimBindingDirectory);
+  let names: string[];
+  try { names = fs.readdirSync(directory); } catch { return null; }
+  const actors = new Set<string>();
+  for (const name of names) {
+    try {
+      const binding = JSON.parse(fs.readFileSync(path.join(directory, name), 'utf8')) as AgentClaimBinding;
+      if (binding.sessionId === sessionId && binding.agentId === agentId) actors.add(binding.actorId);
+    } catch { /* a damaged binding names nobody */ }
+  }
+  return actors.size === 1 ? [...actors][0] : null;
+}
+
 /** Record which agent claims as which actor, from the claim command itself. */
 export function recordAgentClaimBinding(cwd: string, identity: HookAgentIdentity, command: string | null, activeLocks: readonly OwnedLock[]): void {
   const { sessionId, agentId } = identity;

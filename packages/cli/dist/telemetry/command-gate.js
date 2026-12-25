@@ -16,11 +16,11 @@ export function recordCommandGateTelemetry(cwd, commandName, startedAt, result, 
         : result.messages?.some(entry => entry.level === 'warn') ? 'warn' : 'block';
     const hookIdentity = result.evidence?.hookIdentity;
     return emitGateTelemetryEvent(cwd, {
-        agentId: hookIdentity?.agentId ?? null, sessionId: hookIdentity?.sessionId ?? null,
+        agentId: hookIdentity?.agentId ?? null, sessionId: hookIdentity?.sessionId ?? process.env.CLAUDE_CODE_SESSION_ID ?? null,
         gate: commandName, checkId: commandGateCheckId(commandName), result: gateResult,
         reasonClass: error?.code ?? gateResult, errorCode: error?.code ?? null,
         durationMs: Number(process.hrtime.bigint() - startedAt) / 1_000_000,
-        actorId: option('--actor') ?? undefined, taskId: option('--task'),
+        actorId: option('--actor') ?? hookIdentity?.actorId ?? undefined, taskId: option('--task'),
         command: commandName, runnerVersion: readFrameworkVersion(),
         workloadId: `cli-command:${commandName}`,
         source: process.env.NODE_ENV === 'test' || argv.includes('--emit-fixture') ? 'fixture' : 'runtime'

@@ -1,0 +1,67 @@
+/**
+ * Tell subagents of one conversation apart at the pre-tool gate.
+ *
+ * Editor hook payloads carry `agent_id` only for calls made inside a subagent,
+ * and lock records know only the self-declared actor. The hook therefore binds
+ * (session, actor) to the subagent whose call claims as that actor. The first
+ * binding wins while the actor still holds a lock, so a sibling cannot adopt it.
+ */
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+
+export const agentClaimBindingDirectory = '.atm/runtime/agent-claim-bindings';
+
+export interface HookAgentIdentity { readonly sessionId: string | null; readonly agentId: string | null; }
+export interface OwnedLock { readonly taskId: string; readonly actorId: string; readonly allowedFiles: readonly string[]; }
+interface AgentClaimBinding { readonly sessionId: string; readonly actorId: string; readonly agentId: string; }
+
+export function readHookAgentIdentity(payload: unknown): HookAgentIdentity {
+  const record = payload && typeof payload === 'object' ? payload as Record<string, unknown> : {};
+  const text = (value: unknown) => typeof value === 'string' && value.trim() ? value.trim() : null;
+  return { sessionId: text(record.session_id), agentId: text(record.agent_id) };
+}
+
+function bindingPath(cwd: string, sessionId: string, actorId: string): string {
+  const key = createHash('sha256').update(`${sessionId}\n${actorId}`).digest('hex').slice(0, 32);
+  return path.join(cwd, agentClaimBindingDirectory, `${key}.json`);
+}
+
+function readBinding(cwd: string, sessionId: string, actorId: string): AgentClaimBinding | null {
+  try { return JSON.parse(fs.readFileSync(bindingPath(cwd, sessionId, actorId), 'utf8')) as AgentClaimBinding; } catch { return null; }
+}
+
+/** Record which agent claims as which actor, from the claim command itself. */
+export function recordAgentClaimBinding(cwd: string, identity: HookAgentIdentity, command: string | null, activeLocks: readonly OwnedLock[]): void {
+  const { sessionId, agentId } = identity;
+  if (!sessionId || !command || !/\batm(\.dev)?\.mjs\b/.test(command) || !/(^|\s)(--claim|claim)(\s|$)/.test(command)) return;
+  const actorId = /(?:^|\s)--actor(?:\s+|=)["']?([^\s"';|&]+)/.exec(command)?.[1];
+  if (!actorId || activeLocks.some((lock) => lock.actorId === actorId) && readBinding(cwd, sessionId, actorId)) return;
+  const target = bindingPath(cwd, sessionId, actorId);
+  fs.rmSync(target, { force: true });
+  if (!agentId) return;
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  try {
+    fs.writeFileSync(target, `${JSON.stringify({ sessionId, actorId, agentId })}\n`, { encoding: 'utf8', flag: 'wx' });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+  }
+}
+
+/** Files a subagent is writing that only a sibling subagent's lock covers. */
+export function findSiblingAgentLockConflicts(input: {
+  readonly cwd: string;
+  readonly identity: HookAgentIdentity;
+  readonly files: readonly string[];
+  readonly locks: readonly OwnedLock[];
+  readonly covers: (file: string, allowedFiles: readonly string[]) => boolean;
+}): { readonly files: readonly string[]; readonly taskIds: readonly string[] } {
+  const { sessionId, agentId } = input.identity;
+  if (!sessionId || !agentId) return { files: [], taskIds: [] };
+  const bound = input.locks.map((lock) => ({ lock, owner: readBinding(input.cwd, sessionId, lock.actorId)?.agentId ?? null }));
+  const mine = bound.filter((entry) => entry.owner === agentId);
+  const siblings = bound.filter((entry) => entry.owner !== null && entry.owner !== agentId);
+  const files = input.files.filter((file) => siblings.some((entry) => input.covers(file, entry.lock.allowedFiles))
+    && !mine.some((entry) => input.covers(file, entry.lock.allowedFiles)));
+  return { files, taskIds: siblings.filter((entry) => files.some((file) => input.covers(file, entry.lock.allowedFiles))).map((entry) => entry.lock.taskId) };
+}

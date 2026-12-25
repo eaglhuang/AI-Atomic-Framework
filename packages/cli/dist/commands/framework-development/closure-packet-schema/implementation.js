@@ -2,6 +2,7 @@ import { pathMatchesTaskScope } from '../../git-governance/commit-scope-policy.j
 import { inspectFrameworkIdentity } from '../../../_vendor/core/dist/project/framework-identity.js';
 import { declaredFilesFromCommaSeparated, declaredFilesFromNewlineFile } from '../files-from.js';
 import { verifiedBootstrapReportOwner } from '../../shared/bootstrap-report-provenance.js';
+import { openTaskScanSession } from '../task-scan-cache.js';
 import { evidencePathForTask } from '../../evidence/evidence-store.js';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -240,18 +241,23 @@ function assertFrameworkGitWorktreeReady(cwd) { const readiness = inspectGitWork
 } throw new CliError('ATM_GIT_WORKTREE_READY_REQUIRED', 'Git local config marks this checked-out repository as bare, so framework-mode cannot safely continue until the local worktree setting is repaired.', { exitCode: 1, details: readiness }); }
 export function detectFrameworkRepoIdentity(repositoryRoot) { return inspectFrameworkIdentity(repositoryRoot); }
 export function inferFrameworkTargetRepoFromTasks(cwd) { const root = path.resolve(cwd); const currentIdentity = detectFrameworkRepoIdentity(root); if (currentIdentity.isFrameworkRepo)
-    return null; for (const task of iterateTaskDocuments(root)) {
-    if (!isOpenTaskStatus(task.status))
-        continue;
-    const targetField = firstTargetRepoField(task.document);
-    if (!targetField)
-        continue;
-    const targetRepo = resolveTargetRepoReference(root, targetField.value);
-    const targetRepoIdentity = detectFrameworkRepoIdentity(targetRepo);
-    if (!targetRepoIdentity.isFrameworkRepo || sameRepo(root, targetRepo))
-        continue;
-    return { taskId: task.taskId, taskPath: task.relativePath, field: targetField.field, rawTargetRepo: targetField.value, targetRepo, targetRepoIdentity };
-} return null; }
+    return null; const scan = openTaskScanSession(root, defaultIgnoredDirs); try {
+    const taskRoot = path.join(root, readTaskLedgerPolicy(root).taskRoot);
+    for (const [base, suffix, read] of [[taskRoot, '.json', readJsonTaskDocument], [root, '.task.md', readMarkdownTaskDocument]]) {
+        const candidates = scan.scan(base, suffix, (file) => { const task = read(root, file); const targetField = firstTargetRepoField(task.document); return { taskId: task.taskId, status: task.status, field: targetField?.field ?? null, value: targetField?.value ?? null }; }).filter((task) => isOpenTaskStatus(task.status) && task.field && task.value).map((task) => ({ ...task, relativePath: relativePathFrom(root, task.absolutePath) })).sort((left, right) => left.relativePath.localeCompare(right.relativePath));
+        for (const task of candidates) {
+            const targetRepo = resolveTargetRepoReference(root, task.value);
+            const targetRepoIdentity = detectFrameworkRepoIdentity(targetRepo);
+            if (!targetRepoIdentity.isFrameworkRepo || sameRepo(root, targetRepo))
+                continue;
+            return { taskId: task.taskId, taskPath: task.relativePath, field: task.field, rawTargetRepo: task.value, targetRepo, targetRepoIdentity };
+        }
+    }
+    return null;
+}
+finally {
+    scan.save();
+} }
 export function isAdopterInfrastructureSyncCommit(files) { if (files.length === 0)
     return false; return files.every((entry) => isAdopterInfrastructureSyncPath(entry)); }
 export function isAdopterInfrastructureSyncPath(value) { const normalized = normalizeRelativePath(value); return normalized === 'atm.mjs' || normalized === '.atm/runtime/pinned-runner.json' || normalized === '.atm/integrations/copilot.manifest.json' || normalized === '.atm/integrations/codex.manifest.json' || normalized === '.atm/integrations/claude-code.manifest.json' || normalized === '.github/hooks/atm-framework-development.json' || normalized.startsWith('.github/instructions/atm-') || normalized.startsWith('.github/prompts/atm-') || normalized.startsWith('integrations/codex-skills/atm-') || normalized.startsWith('.claude/skills/atm-') || normalized.startsWith('.cursor/rules/skills/atm-') || normalized.startsWith('.gemini/commands/atm-'); }
@@ -875,9 +881,6 @@ function buildRepairClosureCommitMessage(taskId) { return `chore(${taskId}): rep
 function buildRepairClosureNextActionCommand(taskId, actorId) { const resolvedActor = normalizeOptionalString(actorId) ?? '<actor-id>'; const messageText = buildRepairClosureCommitMessage(taskId).replace(/"/g, '\\"'); return `node atm.mjs git commit --actor ${resolvedActor} --task ${taskId} --message "${messageText}" --json`; }
 function readTaskDocuments(root, markdownFiles, changedFiles) { const jsonTasks = listJsonTaskFiles(root, changedFiles).map((absolutePath) => readJsonTaskDocument(root, absolutePath)); const markdownTasks = listMarkdownTaskFiles(root, markdownFiles, changedFiles).map((absolutePath) => readMarkdownTaskDocument(root, absolutePath)); return [...jsonTasks, ...markdownTasks].sort((left, right) => left.relativePath.localeCompare(right.relativePath)); }
 /** Ledger JSON first, then task cards; a caller that stops at a ledger match never walks the repository. */
-function* iterateTaskDocuments(root) { const byPath = (left, right) => relativePathFrom(root, left).localeCompare(relativePathFrom(root, right)); for (const file of [...listJsonTaskFiles(root)].sort(byPath))
-    yield readJsonTaskDocument(root, file); for (const file of [...listMarkdownTaskFiles(root)].sort(byPath))
-    yield readMarkdownTaskDocument(root, file); }
 function listJsonTaskFiles(root, changedFiles) { const taskRoot = path.join(root, readTaskLedgerPolicy(root).taskRoot); return changedFiles ? filesUnder(changedFiles, taskRoot, '.json') : listFiles(taskRoot, (filePath) => filePath.endsWith('.json')); }
 function listMarkdownTaskFiles(root, markdownFiles, changedFiles) { return (markdownFiles ?? (changedFiles ? filesUnder(changedFiles, root, '.md') : listFiles(root, (filePath) => filePath.endsWith('.md')))).filter((filePath) => filePath.endsWith('.task.md')); }
 function readJsonTaskDocument(root, absolutePath) { const parsed = readJsonDocumentWithParseError(absolutePath); const document = parsed.document ?? {}; const taskId = normalizeOptionalString(document.workItemId ?? document.id ?? document.task_id ?? document.taskId) ?? path.basename(absolutePath, '.json'); return { relativePath: relativePathFrom(root, absolutePath), taskId, status: normalizeStatus(document.status), document, format: 'json', parseError: parsed.parseError }; }

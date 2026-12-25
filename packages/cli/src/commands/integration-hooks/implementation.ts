@@ -22,7 +22,7 @@ import { extractPathLikeStringsFromPrompt, isPathAllowedByScope, isQuickfixPromp
 import { hookContractVersion, hookMarker, hookProvider, inspectGitHooks, installGitHooks } from '../hook/git-hooks-installer.ts';
 import { evaluateTaskWorkAdmissionGate } from '../git-governance/work-admission-check.ts';
 import { classifyFastPathPreTool } from './pre-tool-fast-path.ts';
-import { agentClaimBindingDirectory, findSiblingAgentLockConflicts, readHookAgentIdentity, recordAgentClaimBinding } from './agent-lock-ownership.ts';
+import { agentClaimBindingDirectory, attributeHookIdentity, findSiblingAgentLockConflicts, readHookAgentIdentity, recordAgentClaimBinding } from './agent-lock-ownership.ts';
 import { evaluateTeamPreToolGate } from '../team-runtime-gates.ts';
 import { resolvePromptScopedTaskContext } from '../next/route-resolution/intent.ts';
 import { CliError, makeResult, message, relativePathFrom } from '../shared.ts';
@@ -102,7 +102,7 @@ function runPreToolHook(options: HookInvocationOptions) {
 const toolFiles = uniqueSorted([ ...options.files, ...extractFilesFromPayload(options.stdinPayload), ...extractFilesFromCommand(options.command ?? '') ]);
 const toolCommand = options.command ?? extractCommandFromPayload(options.stdinPayload);
 const gitCommitIntent = /\bgit(?:\.exe)?\s+commit\b/i.test(toolCommand ?? '');
-const hookIdentity = readHookAgentIdentity(options.stdinPayload);
+const hookIdentity = attributeHookIdentity(options.cwd, readHookAgentIdentity(options.stdinPayload));
 if (isReadOnlyFastPathEligible(options.toolName, toolCommand)) { return makeResult({ ok: true, command: 'integration', cwd: options.cwd, messages: [message('info', 'ATM_INTEGRATION_PRE_TOOL_OK', 'ATM pre-tool hook passed (read-only tool).', { editor: options.editor, toolName: options.toolName, fastPath: 'read-only-tool' })], evidence: { action: 'hook pre-tool', editor: options.editor, toolName: options.toolName, toolFiles, fastPath: 'read-only-tool', hookIdentity } }); }
 // A look-only shell command still passes the restricted-execution gateway before it skips repository inspection.
 if (options.command === toolCommand && classifyFastPathPreTool(options.stdinPayload) === 'look-only-command' && !evaluatePreToolExecution(toolCommand, options.editor, options.cwd)) { return makeResult({ ok: true, command: 'integration', cwd: options.cwd, messages: [message('info', 'ATM_INTEGRATION_PRE_TOOL_OK', 'ATM pre-tool hook passed (look-only command).', { editor: options.editor, toolName: options.toolName, fastPath: 'look-only-command' })], evidence: { action: 'hook pre-tool', editor: options.editor, toolName: options.toolName, toolFiles, fastPath: 'look-only-command', hookIdentity } }); }
@@ -420,7 +420,7 @@ function isPlanningClosureSurface(value: string): boolean {
 const normalized = normalizeRelativePath(value).toLowerCase(); return normalized.endsWith('.task.md') || normalized.startsWith('.atm/history/tasks/') || normalized.startsWith('.atm/history/task-events/') || normalized.startsWith('.atm/history/evidence/') || normalized.startsWith('atomic_workbench/evidence/') || normalized.startsWith('atomic_workbench/reports/'); }
 function isProtectedAtmManagedStatePath(value: string): boolean {
 const normalized = normalizeRelativePath(value).toLowerCase(); return normalized.startsWith('.atm/history/tasks/') || normalized.startsWith('.atm/history/task-events/') || normalized.startsWith('.atm/history/evidence/') || normalized.startsWith('.atm/runtime/locks/') || normalized.startsWith(`${agentClaimBindingDirectory}/`) || normalized.startsWith('.atm/runtime/task-direction-locks/') || normalized.startsWith('.atm/runtime/batch-runs/')
-|| normalized.startsWith('.atm/runtime/task-queues/') || normalized === '.atm/runtime/current-task.json' || normalized === '.atm/runtime/guidance/active-session.json'; }
+|| normalized.startsWith('.atm/runtime/task-queues/') || normalized.startsWith('.atm/runtime/cache/task-scan-index') || normalized === '.atm/runtime/current-task.json' || normalized === '.atm/runtime/guidance/active-session.json'; }
 function isProtectedAtmLedgerStatePath(value: string): boolean {
 const normalized = normalizeRelativePath(value).toLowerCase(); return normalized.startsWith('.atm/history/tasks/') || normalized.startsWith('.atm/history/task-events/') || normalized.startsWith('.atm/history/evidence/');
 }

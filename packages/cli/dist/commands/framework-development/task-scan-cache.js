@@ -1,0 +1,132 @@
+/**
+ * Persistent index for the cross-repository target scan.
+ *
+ * The cache never answers on its own: every directory and every task file it
+ * names is stat'ed again, and anything that differs is read from disk. A cache
+ * that is missing, damaged, expired or for another root means a full scan.
+ */
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+export const taskScanCachePath = '.atm/runtime/cache/task-scan-index.json';
+const schemaId = 'atm.taskScanIndex.v1';
+const maxAgeMs = 6 * 60 * 60 * 1000;
+/** A timestamp this close to the read may hide a later write in the same tick. */
+const racyWindowMs = 2000;
+/** Unchanged answers are re-saved only once enough entries had to be re-read. */
+const resaveAfterRereads = 20;
+function digest(text) {
+    return createHash('sha256').update(text).digest('hex');
+}
+function loadIndex(file, identity, now) {
+    try {
+        const [checksum, body] = readFileSync(file, 'utf8').split('\n', 2);
+        if (checksum !== digest(body))
+            return null;
+        const parsed = JSON.parse(body);
+        const age = now - parsed.createdAt;
+        if (parsed.schemaId !== schemaId || parsed.identity !== identity || !(age >= 0 && age < maxAgeMs) || !parsed.sections)
+            return null;
+        return { createdAt: parsed.createdAt, sections: parsed.sections };
+    }
+    catch {
+        return null;
+    }
+}
+function statOrNull(target) {
+    try {
+        return statSync(target);
+    }
+    catch {
+        return null;
+    }
+}
+function unchanged(stats, mtimeMs, ctimeMs, readAt) {
+    return stats.mtimeMs === mtimeMs && stats.ctimeMs === ctimeMs && readAt - Math.max(mtimeMs, ctimeMs) > racyWindowMs;
+}
+export function openTaskScanSession(root, ignoredDirectories) {
+    const now = Date.now();
+    const cacheFile = path.join(root, taskScanCachePath);
+    const identity = digest(JSON.stringify([path.resolve(root), [...ignoredDirectories].sort()]));
+    const previous = loadIndex(cacheFile, identity, now);
+    const next = { createdAt: previous?.createdAt ?? now, sections: {} };
+    let changed = previous === null;
+    let rereads = 0;
+    return {
+        scan(base, suffix, parse) {
+            const key = `${path.relative(root, base)}|${suffix}`;
+            const before = previous?.sections[key];
+            const section = { dirs: {}, files: {} };
+            next.sections[key] = section;
+            const output = [];
+            const visitFile = (absolutePath) => {
+                const relative = path.relative(root, absolutePath);
+                const stats = statOrNull(absolutePath);
+                const cached = before?.files[relative];
+                let entry = cached;
+                if (!stats || !entry || entry[2] !== stats.size || !unchanged(stats, entry[0], entry[1], entry[3])) {
+                    const task = parse(absolutePath);
+                    entry = [stats?.mtimeMs ?? 0, stats?.ctimeMs ?? 0, stats?.size ?? -1, now, task.taskId, task.status, task.field, task.value];
+                    rereads += 1;
+                    if (!cached || cached[4] !== entry[4] || cached[5] !== entry[5] || cached[6] !== entry[6] || cached[7] !== entry[7])
+                        changed = true;
+                }
+                section.files[relative] = entry;
+                output.push({ absolutePath, taskId: entry[4], status: entry[5], field: entry[6], value: entry[7] });
+            };
+            const visitDirectory = (directory) => {
+                const relative = path.relative(root, directory);
+                const stats = statOrNull(directory);
+                if (!stats)
+                    return;
+                const cached = before?.dirs[relative];
+                let entry = cached;
+                if (!entry || !unchanged(stats, entry[0], entry[1], entry[2])) {
+                    let listing;
+                    try {
+                        listing = readdirSync(directory, { withFileTypes: true });
+                    }
+                    catch {
+                        return;
+                    }
+                    const visible = listing.filter((item) => !ignoredDirectories.has(item.name));
+                    entry = [stats.mtimeMs, stats.ctimeMs, now,
+                        visible.filter((item) => item.isDirectory()).map((item) => item.name),
+                        visible.filter((item) => item.isFile() && item.name.endsWith(suffix)).map((item) => item.name)];
+                    rereads += 1;
+                    if (!cached || cached[3].join('/') !== entry[3].join('/') || cached[4].join('/') !== entry[4].join('/'))
+                        changed = true;
+                }
+                section.dirs[relative] = entry;
+                for (const name of entry[4])
+                    visitFile(path.join(directory, name));
+                for (const name of entry[3])
+                    visitDirectory(path.join(directory, name));
+            };
+            const baseStats = statOrNull(base);
+            if (baseStats?.isDirectory())
+                visitDirectory(base);
+            else if (baseStats?.isFile() && base.endsWith(suffix))
+                visitFile(base);
+            return output;
+        },
+        save() {
+            if (!changed && rereads < resaveAfterRereads)
+                return;
+            if (!existsSync(path.join(root, '.atm', 'runtime')))
+                return;
+            // Sections this run did not need stay as they were; they are re-checked when next used.
+            const body = JSON.stringify({ schemaId, identity, createdAt: next.createdAt, sections: { ...previous?.sections, ...next.sections } });
+            const temporary = `${cacheFile}.${process.pid}.tmp`;
+            try {
+                mkdirSync(path.dirname(cacheFile), { recursive: true });
+                writeFileSync(temporary, `${digest(body)}\n${body}`, 'utf8');
+                renameSync(temporary, cacheFile);
+            }
+            catch {
+                // A scan that cannot be saved is only slower next time.
+                rmSync(temporary, { force: true });
+            }
+        }
+    };
+}
