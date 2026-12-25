@@ -18,7 +18,7 @@ import { extractPathLikeStringsFromPrompt, isPathAllowedByScope, isQuickfixPromp
 import { hookContractVersion, hookMarker, hookProvider, inspectGitHooks, installGitHooks } from '../hook/git-hooks-installer.js';
 import { evaluateTaskWorkAdmissionGate } from '../git-governance/work-admission-check.js';
 import { classifyFastPathPreTool } from './pre-tool-fast-path.js';
-import { agentClaimBindingDirectory, attributeHookIdentity, findSiblingAgentLockConflicts, readHookAgentIdentity, recordAgentClaimBinding } from './agent-lock-ownership.js';
+import { agentClaimBindingDirectory, attributeHookIdentity, findSiblingAgentLockConflicts, announceAgentInvocation, findSiblingActors, mutatingCommandActors, readHookAgentIdentity, recordAgentClaimBinding } from './agent-lock-ownership.js';
 import { evaluateTeamPreToolGate } from '../team-runtime-gates.js';
 import { resolvePromptScopedTaskContext } from '../next/route-resolution/intent.js';
 import { CliError, makeResult, message } from '../shared.js';
@@ -140,7 +140,13 @@ function runPreToolHook(options) {
     const promptScopedPlanningMirrorPaths = promptScope ? buildPromptScopedPlanningMirrorPaths(promptScopedHeadTasks) : [];
     const promptScopedAllowsPlanningMirror = promptScopedHeadTasks.some((task) => task.allowPlanningMirror === true);
     const activeDirectionLocks = readActiveTaskDirectionLocks(options.cwd);
+    const commandActors = mutatingCommandActors(toolCommand);
+    const siblingActors = findSiblingActors(options.cwd, hookIdentity, commandActors, activeDirectionLocks);
+    if (siblingActors.length > 0) {
+        return makeResult({ ok: false, command: 'integration', cwd: options.cwd, messages: [message('error', 'ATM_TOOL_SCOPE_DRIFT_BLOCKED', 'This command acts as an actor that another subagent in this conversation claimed.', { editor: options.editor, siblingActors, agentId: hookIdentity.agentId, nextStep: 'Use your own --actor, or hand the change back to the main conversation.' })], evidence: { action: 'hook pre-tool', editor: options.editor, toolName: options.toolName, toolFiles, siblingActors, hookIdentity, enforceHostBlock: true } });
+    }
     recordAgentClaimBinding(options.cwd, hookIdentity, toolCommand, activeDirectionLocks);
+    announceAgentInvocation(options.cwd, hookIdentity, commandActors);
     const activeWorkAdmission = mutatingIntent && !gitCommitIntent && activeDirectionLocks.length === 1 && toolFiles.length > 0
         ? evaluateTaskWorkAdmissionGate({
             cwd: options.cwd,

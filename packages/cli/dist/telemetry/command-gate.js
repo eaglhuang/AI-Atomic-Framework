@@ -1,5 +1,6 @@
 import { commandGateCheckId, emitGateTelemetryEvent } from '../_vendor/core/dist/telemetry/index.js';
 import { readFrameworkVersion } from '../commands/shared.js';
+import { readInvokingAgent } from '../commands/integration-hooks/agent-lock-ownership.js';
 import { recordCommandTiming } from './command-timing.js';
 export function recordCommandGateTelemetry(cwd, commandName, startedAt, result, argv = []) {
     // Diagnostics must not violate a command's no-write dry-run contract.
@@ -15,8 +16,10 @@ export function recordCommandGateTelemetry(cwd, commandName, startedAt, result, 
     const gateResult = result.ok ? 'pass' : error ? 'block'
         : result.messages?.some(entry => entry.level === 'warn') ? 'warn' : 'block';
     const hookIdentity = result.evidence?.hookIdentity;
+    const declaredActor = option('--actor');
+    const invokingAgentId = declaredActor ? readInvokingAgent(result.cwd ?? cwd, declaredActor).agentId : null;
     return emitGateTelemetryEvent(cwd, {
-        agentId: hookIdentity?.agentId ?? null, sessionId: hookIdentity?.sessionId ?? process.env.CLAUDE_CODE_SESSION_ID ?? null,
+        agentId: hookIdentity?.agentId ?? invokingAgentId, sessionId: hookIdentity?.sessionId ?? process.env.CLAUDE_CODE_SESSION_ID ?? null,
         gate: commandName, checkId: commandGateCheckId(commandName), result: gateResult,
         reasonClass: error?.code ?? gateResult, errorCode: error?.code ?? null,
         durationMs: Number(process.hrtime.bigint() - startedAt) / 1_000_000,

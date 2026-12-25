@@ -44,6 +44,13 @@ function statOrNull(target) {
 function unchanged(stats, mtimeMs, ctimeMs, readAt) {
     return stats.mtimeMs === mtimeMs && stats.ctimeMs === ctimeMs && readAt - Math.max(mtimeMs, ctimeMs) > racyWindowMs;
 }
+/** A runtime directory that ignores itself, so adopters with an older .gitignore stay clean. */
+export function ensureSelfIgnoredDirectory(directory) {
+    mkdirSync(directory, { recursive: true });
+    const ignore = path.join(directory, '.gitignore');
+    if (!existsSync(ignore))
+        writeFileSync(ignore, '*\n', 'utf8');
+}
 export function openTaskScanSession(root, ignoredDirectories) {
     const now = Date.now();
     const cacheFile = path.join(root, taskScanCachePath);
@@ -119,7 +126,7 @@ export function openTaskScanSession(root, ignoredDirectories) {
             const body = JSON.stringify({ schemaId, identity, createdAt: next.createdAt, sections: { ...previous?.sections, ...next.sections } });
             const temporary = `${cacheFile}.${process.pid}.tmp`;
             try {
-                mkdirSync(path.dirname(cacheFile), { recursive: true });
+                ensureSelfIgnoredDirectory(path.dirname(cacheFile));
                 writeFileSync(temporary, `${digest(body)}\n${body}`, 'utf8');
                 renameSync(temporary, cacheFile);
             }
