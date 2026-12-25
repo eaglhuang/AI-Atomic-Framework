@@ -78,11 +78,15 @@ export function runGitScalar(cwd: string, args: readonly string[]): string | nul
   return result.exitCode === 0 && result.stdout.trim().length > 0 ? result.stdout.trim() : null;
 }
 
+/** Index-wide listings exceed spawnSync's 1 MiB default; the output is parsed unchanged. */
+const GIT_DIAGNOSTIC_MAX_BUFFER = 64 * 1024 * 1024;
+
 export function runGit(cwd: string, args: readonly string[], env: Record<string, string> = {}) {
   const result = spawnSync('git', [...args], {
     cwd,
     env: createSanitizedGitEnv(env),
-    encoding: 'utf8'
+    encoding: 'utf8',
+    maxBuffer: GIT_DIAGNOSTIC_MAX_BUFFER
   });
   return {
     exitCode: typeof result.status === 'number' ? result.status : 1,

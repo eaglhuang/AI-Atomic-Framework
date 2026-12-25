@@ -44,7 +44,8 @@ try {
   assert.deepEqual(commitRead(repo), [...names].sort((a, b) => a.localeCompare(b)));
   assert.throws(() => commitRead(path.join(repo, 'missing')), /Git|ENOENT|no such/i);
   const helper = new Function('spawnSync',
-    ['createSanitizedGitEnv', 'runGit', 'runGitPathList'].map(name => body(diagnostics, name)).join('\n')
+    'const GIT_DIAGNOSTIC_MAX_BUFFER = 64 * 1024 * 1024;\n'
+    + ['createSanitizedGitEnv', 'runGit', 'runGitPathList'].map(name => body(diagnostics, name)).join('\n')
     + ';return runGitPathList;')(spawnSync);
   const hookRead = new Function('runGitPathList', 'uniqueSorted',
     body(input, 'readStagedFiles') + ';return readStagedFiles;')(helper,
