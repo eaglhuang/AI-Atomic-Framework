@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { addSparseSealedWorktree, cleanupStaleSealedBuildWorktrees, removeTreeWithoutFollowingLinks, sealedBuildDiskShortfall, SEALED_BUILD_MIN_FREE_BYTES, syncGeneratedArtifacts } from './run-sealed-runner-build.ts';
-import { existsSync, lstatSync, symlinkSync } from 'node:fs';
 import { captureSealedRunnerPublicationSnapshot } from './sealed-runner-publication.ts';
 
 const root = mkdtempSync(path.join(os.tmpdir(), 'atm-sealed-sync-'));
