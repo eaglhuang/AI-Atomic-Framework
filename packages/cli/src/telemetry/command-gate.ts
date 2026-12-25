@@ -1,5 +1,6 @@
 import { commandGateCheckId, emitGateTelemetryEvent, type GateTelemetryResult } from '../../../core/src/telemetry/index.ts';
 import { readFrameworkVersion } from '../commands/shared.ts';
+import { readInvokingAgent } from '../commands/integration-hooks/agent-lock-ownership.ts';
 import { recordCommandTiming } from './command-timing.ts';
 
 export function recordCommandGateTelemetry(
@@ -19,8 +20,10 @@ export function recordCommandGateTelemetry(
   const gateResult: GateTelemetryResult = result.ok ? 'pass' : error ? 'block'
     : result.messages?.some(entry => entry.level === 'warn') ? 'warn' : 'block';
   const hookIdentity = (result.evidence as { hookIdentity?: { agentId?: string | null; sessionId?: string | null; actorId?: string | null } } | undefined)?.hookIdentity;
+  const declaredActor = option('--actor');
+  const invokingAgentId = declaredActor ? readInvokingAgent(result.cwd ?? cwd, declaredActor).agentId : null;
   return emitGateTelemetryEvent(cwd, {
-    agentId: hookIdentity?.agentId ?? null, sessionId: hookIdentity?.sessionId ?? process.env.CLAUDE_CODE_SESSION_ID ?? null,
+    agentId: hookIdentity?.agentId ?? invokingAgentId, sessionId: hookIdentity?.sessionId ?? process.env.CLAUDE_CODE_SESSION_ID ?? null,
     gate: commandName, checkId: commandGateCheckId(commandName), result: gateResult,
     reasonClass: error?.code ?? gateResult, errorCode: error?.code ?? null,
     durationMs: Number(process.hrtime.bigint() - startedAt) / 1_000_000,

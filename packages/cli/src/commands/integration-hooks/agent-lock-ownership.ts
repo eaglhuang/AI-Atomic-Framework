@@ -9,6 +9,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { ensureSelfIgnoredDirectory } from '../framework-development/task-scan-cache.ts';
 
 export const agentClaimBindingDirectory = '.atm/runtime/agent-claim-bindings';
 
@@ -67,7 +68,7 @@ export function recordAgentClaimBinding(cwd: string, identity: HookAgentIdentity
   const target = bindingPath(cwd, sessionId, actorId);
   fs.rmSync(target, { force: true });
   if (!agentId) return;
-  fs.mkdirSync(path.dirname(target), { recursive: true });
+  ensureSelfIgnoredDirectory(path.dirname(target));
   try {
     fs.writeFileSync(target, `${JSON.stringify({ sessionId, actorId, agentId })}\n`, { encoding: 'utf8', flag: 'wx' });
   } catch (error) {
@@ -91,4 +92,66 @@ export function findSiblingAgentLockConflicts(input: {
   const files = input.files.filter((file) => siblings.some((entry) => input.covers(file, entry.lock.allowedFiles))
     && !mine.some((entry) => input.covers(file, entry.lock.allowedFiles)));
   return { files, taskIds: siblings.filter((entry) => files.some((file) => input.covers(file, entry.lock.allowedFiles))).map((entry) => entry.lock.taskId) };
+}
+
+/*
+ * A CLI process receives no hook payload. Just before a claim or commit command
+ * runs, the hook notes which subagent is about to run it, and the CLI reads that
+ * note. The command itself is never rewritten, so permission rules see exactly
+ * what the model asked for. Only actors written literally in the command are
+ * announced; anything else behaves as if there were no announcement.
+ */
+const invocationMaxAgeMs = 10 * 60 * 1000;
+
+interface AgentInvocation { readonly sessionId: string; readonly actorId: string; readonly agentId: string; readonly at: number; }
+
+/** Literal actors of an ATM command that can change a claim or the history. */
+export function mutatingCommandActors(command: string | null): readonly string[] {
+  if (!command || !/\batm(\.dev)?\.mjs\b/.test(command)
+    || !/(^|\s)(--claim|claim|commit|close|release|abandon|checkpoint|scope|takeover|handoff)(\s|$)/.test(command)) return [];
+  const actors = command.matchAll(/(?:--actor(?:\s+|=)|ATM_ACTOR_ID\s*=\s*)["']?([^\s"';|&]+)/g);
+  return [...new Set([...actors].map((match) => match[1]))];
+}
+
+/** Actors among these that hold a lock and were claimed by another subagent of this session. */
+export function findSiblingActors(cwd: string, identity: HookAgentIdentity, actors: readonly string[], locks: readonly OwnedLock[]): readonly string[] {
+  const { sessionId, agentId } = identity;
+  if (!sessionId || !agentId) return [];
+  return actors.filter((actorId) => {
+    const owner = readBinding(cwd, sessionId, actorId)?.agentId;
+    return Boolean(owner) && owner !== agentId && locks.some((lock) => lock.actorId === actorId);
+  });
+}
+
+function invocationPath(cwd: string, actorId: string): string {
+  const key = createHash('sha256').update(actorId).digest('hex').slice(0, 32);
+  return path.join(cwd, agentClaimBindingDirectory, 'invocations', `${key}.json`);
+}
+
+/** The newest call wins; a call from the main conversation withdraws the note. */
+export function announceAgentInvocation(cwd: string, identity: HookAgentIdentity, actors: readonly string[]): void {
+  const { sessionId, agentId } = identity;
+  for (const actorId of actors) {
+    const target = invocationPath(cwd, actorId);
+    try {
+      if (!sessionId || !agentId) { fs.rmSync(target, { force: true }); continue; }
+      ensureSelfIgnoredDirectory(path.join(cwd, agentClaimBindingDirectory));
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, `${JSON.stringify({ sessionId, actorId, agentId, at: Date.now() })}\n`, 'utf8');
+    } catch { /* without a note the CLI behaves as it did before */ }
+  }
+}
+
+/** The subagent the hook announced for this actor's command in this conversation, if any. */
+export function readInvokingAgent(cwd: string, actorId: string): HookAgentIdentity {
+  const sessionId = process.env.CLAUDE_CODE_SESSION_ID?.trim() || null;
+  const none = { sessionId, agentId: null };
+  if (!sessionId) return none;
+  try {
+    const note = JSON.parse(fs.readFileSync(invocationPath(cwd, actorId), 'utf8')) as AgentInvocation;
+    const age = Date.now() - note.at;
+    return note.sessionId === sessionId && note.actorId === actorId && age >= 0 && age < invocationMaxAgeMs ? { sessionId, agentId: note.agentId } : none;
+  } catch {
+    return none;
+  }
 }
