@@ -66,7 +66,7 @@ for (const chunkBytes of [1, 2, 3, 4, 5, 6, 7, 16, 64, 1 << 23]) {
 // rewritten or truncated file, or one with a changed head or tail, is read again from byte 0.
 const cacheDir = path.join(dir, "cache");
 const grow = path.join(dir, "grow.jsonl");
-const sameAsWhole = (text, label) => {
+const sameAsWhole = (text: string, label: string) => {
   writeFileSync(grow, text, "utf8");
   const read = readSessionTranscript(grow, 5, cacheDir);
   assert.equal(read.ok, true, label);
