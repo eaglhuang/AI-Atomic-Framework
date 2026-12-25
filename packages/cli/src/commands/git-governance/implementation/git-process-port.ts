@@ -127,11 +127,15 @@ export function readGitCommitAttemptStatus(cwd: LegacyValue, actorId: LegacyValu
   }
 }
 
+/** Full-index listings (ls-files of a sparse index) exceed Node's 1 MiB default. */
+const GIT_OUTPUT_MAX_BUFFER = 64 * 1024 * 1024;
+
 export function runGitCommand(cwd: LegacyValue, args: LegacyValue, stdio: LegacyValue = ["ignore", "pipe", "ignore"]) {
   return execFileSync(resolveGitExecutable(), args, {
     cwd,
     encoding: "utf8",
     stdio,
+    maxBuffer: GIT_OUTPUT_MAX_BUFFER,
     env: createSanitizedGitEnv(),
   });
 }
@@ -149,6 +153,7 @@ export function runGitCommandWithTimeout(
     timeout: resolveGitBoundaryTimeoutMs(timeoutMs),
     killSignal: "SIGTERM",
     windowsHide: true,
+    maxBuffer: GIT_OUTPUT_MAX_BUFFER,
     env: createSanitizedGitEnv(),
   });
 }
@@ -163,6 +168,7 @@ export function runGitCommandWithEnv(
     cwd,
     encoding: "utf8",
     stdio,
+    maxBuffer: GIT_OUTPUT_MAX_BUFFER,
     env: createSanitizedGitEnv(env),
   });
 }
