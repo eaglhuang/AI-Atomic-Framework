@@ -86,8 +86,7 @@ export function openTaskScanSession(root: string, ignoredDirectories: ReadonlySe
       next.sections[key] = section;
       const output: Array<ScannedTask & { absolutePath: string }> = [];
 
-      const visitFile = (absolutePath: string) => {
-        const relative = path.relative(root, absolutePath);
+      const visitFile = (absolutePath: string, relative: string) => {
         const stats = statOrNull(absolutePath);
         const cached = before?.files[relative];
         let entry = cached;
@@ -118,13 +117,16 @@ export function openTaskScanSession(root: string, ignoredDirectories: ReadonlySe
           if (!cached || cached[3].join('/') !== entry[3].join('/') || cached[4].join('/') !== entry[4].join('/')) changed = true;
         }
         section.dirs[relative] = entry;
-        for (const name of entry[4]) visitFile(path.join(directory, name));
+        // Joined by hand: path.relative per file costs more than the stat it keys.
+        const prefix = relative ? relative + path.sep : '';
+        const absolutePrefix = directory.endsWith(path.sep) ? directory : directory + path.sep;
+        for (const name of entry[4]) visitFile(absolutePrefix + name, prefix + name);
         for (const name of entry[3]) visitDirectory(path.join(directory, name));
       };
 
       const baseStats = statOrNull(base);
       if (baseStats?.isDirectory()) visitDirectory(base);
-      else if (baseStats?.isFile() && base.endsWith(suffix)) visitFile(base);
+      else if (baseStats?.isFile() && base.endsWith(suffix)) visitFile(base, path.relative(root, base));
       return output;
     },
     save() {

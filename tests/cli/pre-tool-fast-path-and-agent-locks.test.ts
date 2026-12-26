@@ -165,6 +165,9 @@ async function testTaskScanCacheFollowsTheLedger() {
     mkdirSync(deep);
     writeFileSync(path.join(deep, 'TASK-C-0002.task.md'), `---\ntask_id: TASK-C-0002\nstatus: open\ntarget_repo: ${framework}\n---\n`);
     assert.equal(found(), 'TASK-C-0002', 'a new card in a new directory is seen');
+    // A target that is not a framework repo is skipped for every card naming it, never the other targets.
+    for (const name of ['A-1', 'A-2']) writeFileSync(path.join(adopter, 'docs', 'plan', name + '.task.md'), '---\nstatus: open\ntarget_repo: no-such-repo\n---\n');
+    assert.equal(found(), 'TASK-C-0002', 'rejected targets do not hide a later framework target');
     await settle();
     writeFileSync(path.join(adopter, taskScanCachePath), 'not a cache');
     assert.equal(found(), 'TASK-C-0002', 'a damaged cache falls back to the full scan');
