@@ -241,15 +241,19 @@ function assertFrameworkGitWorktreeReady(cwd) { const readiness = inspectGitWork
 } throw new CliError('ATM_GIT_WORKTREE_READY_REQUIRED', 'Git local config marks this checked-out repository as bare, so framework-mode cannot safely continue until the local worktree setting is repaired.', { exitCode: 1, details: readiness }); }
 export function detectFrameworkRepoIdentity(repositoryRoot) { return inspectFrameworkIdentity(repositoryRoot); }
 export function inferFrameworkTargetRepoFromTasks(cwd) { const root = path.resolve(cwd); const currentIdentity = detectFrameworkRepoIdentity(root); if (currentIdentity.isFrameworkRepo)
-    return null; const scan = openTaskScanSession(root, defaultIgnoredDirs); try {
+    return null; const scan = openTaskScanSession(root, defaultIgnoredDirs); const rejectedTargets = new Set(); try {
     const taskRoot = path.join(root, readTaskLedgerPolicy(root).taskRoot);
     for (const [base, suffix, read] of [[taskRoot, '.json', readJsonTaskDocument], [root, '.task.md', readMarkdownTaskDocument]]) {
         const candidates = scan.scan(base, suffix, (file) => { const task = read(root, file); const targetField = firstTargetRepoField(task.document); return { taskId: task.taskId, status: task.status, field: targetField?.field ?? null, value: targetField?.value ?? null }; }).filter((task) => isOpenTaskStatus(task.status) && task.field && task.value).map((task) => ({ ...task, relativePath: relativePathFrom(root, task.absolutePath) })).sort((left, right) => left.relativePath.localeCompare(right.relativePath));
         for (const task of candidates) {
+            if (rejectedTargets.has(task.value))
+                continue;
             const targetRepo = resolveTargetRepoReference(root, task.value);
             const targetRepoIdentity = detectFrameworkRepoIdentity(targetRepo);
-            if (!targetRepoIdentity.isFrameworkRepo || sameRepo(root, targetRepo))
+            if (!targetRepoIdentity.isFrameworkRepo || sameRepo(root, targetRepo)) {
+                rejectedTargets.add(task.value);
                 continue;
+            }
             return { taskId: task.taskId, taskPath: task.relativePath, field: task.field, rawTargetRepo: task.value, targetRepo, targetRepoIdentity };
         }
     }
