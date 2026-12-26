@@ -126,6 +126,9 @@ export interface GateTelemetryEvent extends Required<Pick<TelemetryTimingFields,
   readonly reasonClass: string;
   readonly errorCode?: string | null;
   readonly laneSessionId?: string | null;
+  /** Editor hook identity; `agentId` is set only for calls made inside a subagent. */
+  readonly agentId?: string | null;
+  readonly sessionId?: string | null;
   readonly taskId?: string | null;
   readonly batchId?: string | null;
   readonly waveId?: string | null;
@@ -327,6 +330,8 @@ export function emitGateTelemetryEvent(cwd: string, input: Partial<GateTelemetry
       durationMs: Math.max(0, input.durationMs ?? 0),
       actorId: input.actorId ?? process.env.ATM_ACTOR_ID ?? 'unknown',
       runId,
+      agentId: input.agentId ?? null,
+      sessionId: input.sessionId ?? null,
       correlationId: input.correlationId ?? `corr-${randomUUID()}`,
       laneSessionId: input.laneSessionId ?? process.env.ATM_LANE_SESSION_ID ?? null,
       taskId: input.taskId ?? null,

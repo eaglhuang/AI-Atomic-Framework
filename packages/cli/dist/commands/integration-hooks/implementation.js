@@ -17,7 +17,9 @@ import { isPlanningMirrorPath, isTaskDirectionPathCandidate, readActiveTaskDirec
 import { extractPathLikeStringsFromPrompt, isPathAllowedByScope, isQuickfixPrompt, readActiveQuickfixLock } from '../work-channels.js';
 import { hookContractVersion, hookMarker, hookProvider, inspectGitHooks, installGitHooks } from '../hook/git-hooks-installer.js';
 import { evaluateTaskWorkAdmissionGate } from '../git-governance/work-admission-check.js';
+import { agentClaimBindingDirectory, attributeHookIdentity, findSiblingAgentLockConflicts, announceAgentInvocation, findSiblingActors, mutatingCommandActors, readHookAgentIdentity, recordAgentClaimBinding } from './agent-lock-ownership.js';
 import { evaluateTeamPreToolGate } from '../team-runtime-gates.js';
+import { withPreToolLockSnapshot } from '../task-direction/active-locks.js';
 import { resolvePromptScopedTaskContext } from '../next/route-resolution/intent.js';
 import { CliError, makeResult, message } from '../shared.js';
 const adapterHookEvents = { copilot: ['sessionStart', 'userPromptSubmitted', 'preToolUse'], 'claude-code': ['UserPromptSubmit', 'PreToolUse', 'Stop'], cursor: [], gemini: [], codex: [], antigravity: [] };
@@ -108,14 +110,18 @@ function runPreAgentHook(options) {
         ].filter((entry) => entry !== null), evidence: { action: 'hook pre-agent', editor: options.editor, promptSignals, promptScopedNextCommand: promptNextCommand, frameworkStatus: status, instructions: frameworkSignal ? frameworkDevelopmentInstructions() : [] } });
 }
 function runPreToolHook(options) {
+    return withPreToolLockSnapshot(() => evaluatePreToolHook(options));
+}
+function evaluatePreToolHook(options) {
     const toolFiles = uniqueSorted([...options.files, ...extractFilesFromPayload(options.stdinPayload), ...extractFilesFromCommand(options.command ?? '')]);
     const toolCommand = options.command ?? extractCommandFromPayload(options.stdinPayload);
     const gitCommitIntent = /\bgit(?:\.exe)?\s+commit\b/i.test(toolCommand ?? '');
+    const hookIdentity = attributeHookIdentity(options.cwd, readHookAgentIdentity(options.stdinPayload));
     if (isReadOnlyFastPathEligible(options.toolName, toolCommand)) {
-        return makeResult({ ok: true, command: 'integration', cwd: options.cwd, messages: [message('info', 'ATM_INTEGRATION_PRE_TOOL_OK', 'ATM pre-tool hook passed (read-only tool).', { editor: options.editor, toolName: options.toolName, fastPath: 'read-only-tool' })], evidence: { action: 'hook pre-tool', editor: options.editor, toolName: options.toolName, toolFiles, fastPath: 'read-only-tool' } });
+        return makeResult({ ok: true, command: 'integration', cwd: options.cwd, messages: [message('info', 'ATM_INTEGRATION_PRE_TOOL_OK', 'ATM pre-tool hook passed (read-only tool).', { editor: options.editor, toolName: options.toolName, fastPath: 'read-only-tool' })], evidence: { action: 'hook pre-tool', editor: options.editor, toolName: options.toolName, toolFiles, fastPath: 'read-only-tool', hookIdentity } });
     }
     // Only a commit's verdict depends on the repo-wide dirty set; every other check reads the tool's declared files.
-    const status = createFrameworkModeStatus({ cwd: options.cwd, files: toolFiles, targetRepo: options.targetRepo, declaredFilesOnly: !gitCommitIntent });
+    const status = createFrameworkModeStatus({ cwd: options.cwd, files: toolFiles, targetRepo: options.targetRepo, declaredFilesOnly: !gitCommitIntent, inferTargetRepo: gitCommitIntent || targetRepoCanChangeVerdict(toolFiles, options.cwd) });
     const frameworkRoot = status.targetRepoIdentity?.isFrameworkRepo && status.targetRepo ? status.targetRepo : status.repoIdentity.isFrameworkRepo ? options.cwd : null;
     const mutatingIntent = isMutatingToolIntent(options.toolName, toolCommand);
     const criticalFiles = frameworkRoot ? toolFiles.map((entry) => normalizePathForFrameworkRoot(entry, frameworkRoot)).filter(isAtmCriticalNonDocSurface) : [];
@@ -124,7 +130,8 @@ function runPreToolHook(options) {
     const planningClosureFiles = status.mode === 'cross-repo-target-required' && isMutatingToolIntent(options.toolName, toolCommand) ? toolFiles.map((entry) => normalizePathForRepoRoot(entry, options.cwd)).filter(isPlanningClosureSurface) : [];
     const hasFrameworkTempClaim = status.activeLocks.some((entry) => /\/ATM-FRAMEWORK-TEMP-[^/]+\.lock\.json$/i.test(entry));
     const gitHooks = inspectGitHooks(frameworkRoot ?? options.cwd, { frameworkRequired: frameworkRoot !== null });
-    const promptScopedContext = resolvePromptScopedTaskContext(options.cwd, { prompt: options.prompt });
+    // Without a prompt there is no task intent, and every prompt-scope verdict below requires one.
+    const promptScopedContext = options.prompt?.trim() ? resolvePromptScopedTaskContext(options.cwd, { prompt: options.prompt }) : { taskIntent: null, promptScope: null };
     const promptScope = promptScopedContext.promptScope;
     const activeQuickfixLock = readActiveQuickfixLock(options.cwd);
     const quickfixAllowedPaths = activeQuickfixLock?.allowedFiles ?? [];
@@ -133,6 +140,13 @@ function runPreToolHook(options) {
     const promptScopedPlanningMirrorPaths = promptScope ? buildPromptScopedPlanningMirrorPaths(promptScopedHeadTasks) : [];
     const promptScopedAllowsPlanningMirror = promptScopedHeadTasks.some((task) => task.allowPlanningMirror === true);
     const activeDirectionLocks = readActiveTaskDirectionLocks(options.cwd);
+    const commandActors = mutatingCommandActors(toolCommand);
+    const siblingActors = findSiblingActors(options.cwd, hookIdentity, commandActors, activeDirectionLocks);
+    if (siblingActors.length > 0) {
+        return makeResult({ ok: false, command: 'integration', cwd: options.cwd, messages: [message('error', 'ATM_TOOL_SCOPE_DRIFT_BLOCKED', 'This command acts as an actor that another subagent in this conversation claimed.', { editor: options.editor, siblingActors, agentId: hookIdentity.agentId, nextStep: 'Use your own --actor, or hand the change back to the main conversation.' })], evidence: { action: 'hook pre-tool', editor: options.editor, toolName: options.toolName, toolFiles, siblingActors, hookIdentity, enforceHostBlock: true } });
+    }
+    recordAgentClaimBinding(options.cwd, hookIdentity, toolCommand, activeDirectionLocks);
+    announceAgentInvocation(options.cwd, hookIdentity, commandActors);
     const activeWorkAdmission = mutatingIntent && !gitCommitIntent && activeDirectionLocks.length === 1 && toolFiles.length > 0
         ? evaluateTaskWorkAdmissionGate({
             cwd: options.cwd,
@@ -162,62 +176,62 @@ function runPreToolHook(options) {
         : [];
     if (rawGitMutation && rawGitProtectedLedgerFiles.length > 0) {
         return makeResult({ ok: false, command: 'integration', cwd: options.cwd, messages: [message('error', 'ATM_PROTECTED_LEDGER_RAW_GIT_MUTATION_BLOCKED', 'Raw destructive Git cleanup against ATM task/evidence ledger state is blocked. Use a governed ATM recovery or lifecycle command for the exact task instead.', { editor: options.editor, command: toolCommand,
-                    gitAction: rawGitMutation.action, riskLevel: rawGitMutation.riskLevel, protectedLedgerFiles: rawGitProtectedLedgerFiles, requiredCommand: 'node atm.mjs tasks verify|reconcile|repair-closure --task <task-id> --actor <actor-id> --json, or request an explicit governed destructive-override lease for the exact task scope' })], evidence: { action: 'hook pre-tool', editor: options.editor, toolName: options.toolName, toolFiles, toolCommand, rawGitMutation: { ...rawGitMutation, protectedLedgerFiles: rawGitProtectedLedgerFiles, ledgerProtection: 'fail-closed' }, frameworkStatus: status, relatedBacklog: 'ATM-BUG-2026-07-19-045' }
+                    gitAction: rawGitMutation.action, riskLevel: rawGitMutation.riskLevel, protectedLedgerFiles: rawGitProtectedLedgerFiles, requiredCommand: 'node atm.mjs tasks verify|reconcile|repair-closure --task <task-id> --actor <actor-id> --json, or request an explicit governed destructive-override lease for the exact task scope' })], evidence: { action: 'hook pre-tool', hookIdentity, editor: options.editor, toolName: options.toolName, toolFiles, toolCommand, rawGitMutation: { ...rawGitMutation, protectedLedgerFiles: rawGitProtectedLedgerFiles, ledgerProtection: 'fail-closed' }, frameworkStatus: status, relatedBacklog: 'ATM-BUG-2026-07-19-045' }
         });
     }
     if (rawGitMutation) {
         return makeResult({ ok: false, command: 'integration', cwd: options.cwd, messages: [message('error', 'ATM_RAW_GIT_MUTATION_BLOCKED', 'Raw Git mutation is blocked for AI agents in supported integrations. Use ATM-governed Git tools or a scoped Broker lease instead.', { editor: options.editor, command: toolCommand,
-                    gitAction: rawGitMutation.action, riskLevel: rawGitMutation.riskLevel, requiredCommand: rawGitMutation.requiredCommand, overridePolicy: rawGitMutation.overridePolicy })], evidence: { action: 'hook pre-tool', editor: options.editor, toolName: options.toolName, toolFiles, toolCommand, rawGitMutation, restrictedExecutionReceipt: rawGitMutation.receipt, frameworkStatus: status, relatedBacklog: 'ATM-BUG-2026-07-12-161', relatedTask: 'TASK-AAO-0189' }
+                    gitAction: rawGitMutation.action, riskLevel: rawGitMutation.riskLevel, requiredCommand: rawGitMutation.requiredCommand, overridePolicy: rawGitMutation.overridePolicy })], evidence: { action: 'hook pre-tool', hookIdentity, editor: options.editor, toolName: options.toolName, toolFiles, toolCommand, rawGitMutation, restrictedExecutionReceipt: rawGitMutation.receipt, frameworkStatus: status, relatedBacklog: 'ATM-BUG-2026-07-12-161', relatedTask: 'TASK-AAO-0189' }
         });
     }
     if (restrictedExecution) {
         const restrictedExecutionFinding = toRestrictedExecutionFinding(restrictedExecution);
         return makeResult({ ok: false, command: 'integration', cwd: options.cwd, messages: [message('error', 'ATM_RESTRICTED_EXECUTION_BLOCKED', 'Direct interpreter evaluation or shell mutation is not an approved worker route. Use the ATM command returned by the current playbook or diagnostic.', { editor: options.editor, command: toolCommand,
-                    reasonCode: restrictedExecutionFinding.reasonCode, executableClass: restrictedExecutionFinding.executableClass, requiredCommand: restrictedExecutionFinding.requiredCommand, atmOnlyRouteNotice: restrictedExecutionFinding.atmOnlyRouteNotice, overridePolicy: restrictedExecutionFinding.overridePolicy })], evidence: { action: 'hook pre-tool', editor: options.editor, toolName: options.toolName, toolFiles, toolCommand,
+                    reasonCode: restrictedExecutionFinding.reasonCode, executableClass: restrictedExecutionFinding.executableClass, requiredCommand: restrictedExecutionFinding.requiredCommand, atmOnlyRouteNotice: restrictedExecutionFinding.atmOnlyRouteNotice, overridePolicy: restrictedExecutionFinding.overridePolicy })], evidence: { action: 'hook pre-tool', hookIdentity, editor: options.editor, toolName: options.toolName, toolFiles, toolCommand,
                 restrictedExecution: restrictedExecutionFinding, restrictedExecutionReceipt: restrictedExecutionFinding.receipt, frameworkStatus: status }
         });
     }
     if (status.mode === 'cross-repo-target-required' && gitCommitIntent) {
         return makeResult({ ok: false, command: 'integration', cwd: options.cwd, messages: [message('error', 'ATM_INTEGRATION_PRE_TOOL_TARGET_REPO_COMMIT_BLOCKED', 'Git commit is blocked in the planning repository while ATM framework closure authority belongs to the target repository.', { editor: options.editor, targetRepo: status.targetRepo,
-                    nextStep: status.targetRepo ? `cd "${status.targetRepo}" ; node atm.mjs next --claim --actor <id> --json` : 'node atm.mjs next --json' })], evidence: { action: 'hook pre-tool', editor: options.editor, toolName: options.toolName, toolFiles, gitCommitIntent, frameworkStatus: status }
+                    nextStep: status.targetRepo ? `cd "${status.targetRepo}" ; node atm.mjs next --claim --actor <id> --json` : 'node atm.mjs next --json' })], evidence: { action: 'hook pre-tool', hookIdentity, editor: options.editor, toolName: options.toolName, toolFiles, gitCommitIntent, frameworkStatus: status }
         });
     }
     if (gitCommitIntent && status.repoIdentity.isFrameworkRepo && !gitHooks.ok) {
         return makeResult({ ok: false, command: 'integration', cwd: options.cwd, messages: [message('error', 'ATM_INTEGRATION_PRE_TOOL_GIT_HOOK_MISSING', 'Git commit is blocked because ATM framework Git hooks are missing or drifted.', { editor: options.editor, installCommand: 'node atm.mjs integration hooks install <editor-id> --json' })],
-            evidence: { action: 'hook pre-tool', editor: options.editor, toolName: options.toolName, gitCommitIntent, gitHooks, frameworkStatus: status }
+            evidence: { action: 'hook pre-tool', hookIdentity, editor: options.editor, toolName: options.toolName, gitCommitIntent, gitHooks, frameworkStatus: status }
         });
     }
     if (planningClosureFiles.length > 0) {
         return makeResult({ ok: false, command: 'integration', cwd: options.cwd, messages: [message('error', 'ATM_INTEGRATION_PRE_TOOL_TARGET_REPO_CLOSURE_REQUIRED', 'Planning repository task/evidence edits are blocked because ATM framework closure authority belongs to the target repository.', { editor: options.editor, blockedFiles: planningClosureFiles, targetRepo: status.targetRepo,
-                    nextStep: status.targetRepo ? `cd "${status.targetRepo}" ; node atm.mjs next --claim --actor <id> --json` : 'node atm.mjs next --json' })], evidence: { action: 'hook pre-tool', editor: options.editor, toolName: options.toolName, toolFiles, blockedFiles: planningClosureFiles, frameworkStatus: status }
+                    nextStep: status.targetRepo ? `cd "${status.targetRepo}" ; node atm.mjs next --claim --actor <id> --json` : 'node atm.mjs next --json' })], evidence: { action: 'hook pre-tool', hookIdentity, editor: options.editor, toolName: options.toolName, toolFiles, blockedFiles: planningClosureFiles, frameworkStatus: status }
         });
     }
     if (runtimeLockFiles.length > 0 && !isAuthorizedRuntimeLockMutationCommand(toolCommand)) {
         return makeResult({ ok: false, command: 'integration', cwd: options.cwd, messages: [message('error', 'ATM_RUNTIME_LOCK_MANUAL_EDIT_BLOCKED', 'Manual edits to .atm/runtime/locks/** are blocked. Runtime locks must be changed only by ATM CLI lifecycle commands.', { editor: options.editor, blockedFiles: runtimeLockFiles,
-                    requiredCommand: 'node atm.mjs next --claim --actor <id> --prompt "<current user prompt>" --json', nextStep: 'If a lock is stale, use node atm.mjs tasks lock cleanup ... or node atm.mjs lock release ... instead of editing lock JSON.' })], evidence: { action: 'hook pre-tool', editor: options.editor, toolName: options.toolName, toolFiles, blockedFiles: runtimeLockFiles, toolCommand, frameworkStatus: status }
+                    requiredCommand: 'node atm.mjs next --claim --actor <id> --prompt "<current user prompt>" --json', nextStep: 'If a lock is stale, use node atm.mjs tasks lock cleanup ... or node atm.mjs lock release ... instead of editing lock JSON.' })], evidence: { action: 'hook pre-tool', hookIdentity, editor: options.editor, toolName: options.toolName, toolFiles, blockedFiles: runtimeLockFiles, toolCommand, frameworkStatus: status }
         });
     }
     if (protectedStateFiles.length > 0 && !isAuthorizedAtmStateMutationCommand(toolCommand)) {
         return makeResult({ ok: false, command: 'integration', cwd: options.cwd, messages: [message('error', 'ATM_PROTECTED_STATE_MANUAL_EDIT_BLOCKED', 'ATM protected runtime/task/evidence state must be mutated through ATM CLI commands, not by direct file edits.', { editor: options.editor, blockedFiles: protectedStateFiles,
-                    nextStep: 'Use node atm.mjs next/tasks/evidence/framework-mode commands instead of editing .atm history or runtime state files directly.' })], evidence: { action: 'hook pre-tool', editor: options.editor, toolName: options.toolName, toolFiles, blockedFiles: protectedStateFiles, toolCommand, frameworkStatus: status }
+                    nextStep: 'Use node atm.mjs next/tasks/evidence/framework-mode commands instead of editing .atm history or runtime state files directly.' })], evidence: { action: 'hook pre-tool', hookIdentity, editor: options.editor, toolName: options.toolName, toolFiles, blockedFiles: protectedStateFiles, toolCommand, frameworkStatus: status }
         });
     }
     if (staticEvidenceArtifactFiles.length > 0 && !isAuthorizedStaticEvidenceArtifactCommand(toolCommand)) {
         return makeResult({ ok: false, command: 'integration', cwd: options.cwd, messages: [message('error', 'ATM_STATIC_EVIDENCE_IMPERSONATION_BLOCKED', 'Do not hand-edit static evidence artifacts. Generate reports with ATM commands and record closure evidence through atm evidence/tasks commands.', {
                     editor: options.editor, blockedFiles: staticEvidenceArtifactFiles, nextStep: 'Use node atm.mjs evidence add ... for closure proof, and generate report artifacts through atm/validator commands instead of direct file edits.'
-                })], evidence: { action: 'hook pre-tool', editor: options.editor, toolName: options.toolName, toolFiles, blockedFiles: staticEvidenceArtifactFiles, toolCommand, frameworkStatus: status }
+                })], evidence: { action: 'hook pre-tool', hookIdentity, editor: options.editor, toolName: options.toolName, toolFiles, blockedFiles: staticEvidenceArtifactFiles, toolCommand, frameworkStatus: status }
         });
     }
     const baseSyncInvocation = options.files.length === 0 && extractFilesFromPayload(options.stdinPayload).length === 0 && criticalFiles.every(file => file === 'atm.mjs') && isFrameworkBaseSyncInvocation(toolCommand);
     if (criticalFiles.length > 0 && !hasFrameworkTempClaim && activeDirectionLocks.length === 0 && !baseSyncInvocation) {
         const claimCommand = buildFrameworkTempClaimCommand(criticalFiles, 'temporary framework maintenance before tool edit');
         return makeResult({ ok: false, command: 'integration', cwd: options.cwd, messages: [message('error', 'ATM_INTEGRATION_PRE_TOOL_FRAMEWORK_CLAIM_REQUIRED', 'Framework critical source edit is blocked until ATM framework work is claimed.', { editor: options.editor, criticalFiles, nextStep: claimCommand
-                })], evidence: { action: 'hook pre-tool', editor: options.editor, toolName: options.toolName, toolFiles, criticalFiles, frameworkClaimCommand: claimCommand, frameworkStatus: status }
+                })], evidence: { action: 'hook pre-tool', hookIdentity, editor: options.editor, toolName: options.toolName, toolFiles, criticalFiles, frameworkClaimCommand: claimCommand, frameworkStatus: status }
         });
     }
     if (quickfixDriftFiles.length > 0) {
         return makeResult({ ok: false, command: 'integration', cwd: options.cwd, messages: [message('error', 'ATM_QUICKFIX_SCOPE_EXCEEDED', 'Tool edit scope drifted away from the active ATM quickfix lock.', { editor: options.editor, blockedFiles: quickfixDriftFiles, scopePaths: quickfixAllowedPaths.slice(0, 40),
-                    nextStep: 'Finish or release the active quickfix lock before editing unrelated files.' })], evidence: { action: 'hook pre-tool', editor: options.editor, toolName: options.toolName, toolFiles, quickfixDriftFiles, quickfixLock: activeQuickfixLock, frameworkStatus: status }
+                    nextStep: 'Finish or release the active quickfix lock before editing unrelated files.' })], evidence: { action: 'hook pre-tool', hookIdentity, editor: options.editor, toolName: options.toolName, toolFiles, quickfixDriftFiles, quickfixLock: activeQuickfixLock, frameworkStatus: status }
         });
     }
     if (directionLockPlanningMirrorDriftFiles.length > 0) {
@@ -226,33 +240,38 @@ function runPreToolHook(options) {
                 editor: options.editor, toolName: options.toolName, toolFiles, directionLockPlanningMirrorDriftFiles, activeDirectionLocks, frameworkStatus: status }
         });
     }
+    const siblingConflict = mutatingIntent && !gitCommitIntent ? findSiblingAgentLockConflicts({ cwd: options.cwd, identity: hookIdentity, locks: activeDirectionLocks, covers: isToolFileInPromptScope, files: toolFiles.map((entry) => normalizePathForRepoRoot(entry, options.cwd)).filter((entry) => !isPromptScopeDriftExempt(entry)) }) : null;
+    // enforceHostBlock exits 2: hosts such as Claude Code run the tool anyway on any other non-zero code.
+    if (siblingConflict && siblingConflict.files.length > 0) {
+        return makeResult({ ok: false, command: 'integration', cwd: options.cwd, messages: [message('error', 'ATM_TOOL_SCOPE_DRIFT_BLOCKED', 'This file is locked by a task another subagent in this conversation claimed.', { editor: options.editor, blockedFiles: siblingConflict.files, lockedByTaskIds: siblingConflict.taskIds, agentId: hookIdentity.agentId, nextStep: 'Leave the file to its owner, or hand the change back to the main conversation.' })], evidence: { action: 'hook pre-tool', editor: options.editor, toolName: options.toolName, toolFiles, siblingConflict, hookIdentity, enforceHostBlock: true } });
+    }
     if (directionLockDriftFiles.length > 0) {
         return makeResult({ ok: false, command: 'integration', cwd: options.cwd, messages: [message('error', 'ATM_TOOL_SCOPE_DRIFT_BLOCKED', 'Tool edit scope drifted away from the active ATM task direction lock.', { editor: options.editor, blockedFiles: directionLockDriftFiles, activeTaskIds: activeDirectionLocks.map((lock) => lock.taskId),
-                    scopePaths: directionLockAllowedPaths.slice(0, 40), nextStep: 'Finish or release the active task direction lock before editing unrelated files.' })], evidence: { action: 'hook pre-tool', editor: options.editor, toolName: options.toolName, toolFiles, directionLockDriftFiles, activeDirectionLocks, frameworkStatus: status }
+                    scopePaths: directionLockAllowedPaths.slice(0, 40), nextStep: 'Finish or release the active task direction lock before editing unrelated files.' })], evidence: { action: 'hook pre-tool', hookIdentity, editor: options.editor, toolName: options.toolName, toolFiles, directionLockDriftFiles, activeDirectionLocks, frameworkStatus: status }
         });
     }
     if (promptScopedQuickfixRequired) {
         const requiredCommand = `node atm.mjs next --claim --actor <id> --prompt ${quoteHookCliValue(options.prompt ?? '<current user prompt>')} --json`;
         return makeResult({ ok: false, command: 'integration', cwd: options.cwd, messages: [message('error', 'ATM_CHANNEL_REQUIRED', 'This looks like a small targeted fix; let ATM establish the fast quickfix channel before editing.', { editor: options.editor,
-                    nextStep: requiredCommand })], evidence: { action: 'hook pre-tool', editor: options.editor, toolName: options.toolName, toolFiles, requiredCommand, frameworkStatus: status }
+                    nextStep: requiredCommand })], evidence: { action: 'hook pre-tool', hookIdentity, editor: options.editor, toolName: options.toolName, toolFiles, requiredCommand, frameworkStatus: status }
         });
     }
     if (promptScopedClaimRequired) {
         const requiredCommand = `node atm.mjs next --claim --actor <id> --prompt ${quoteHookCliValue(promptScopedContext.taskIntent?.userPrompt ?? options.prompt ?? '<current user prompt>')} --json`;
         return makeResult({ ok: false, command: 'integration', cwd: options.cwd, messages: [message('error', 'ATM_TASK_DIRECTION_LOCK_REQUIRED', 'Prompt-scoped task work is blocked until ATM claims the selected task or queue head.', {
                     editor: options.editor, selectedTaskIds: promptScope?.selectedTasks.map((task) => task.workItemId) ?? [], nextStep: requiredCommand
-                })], evidence: { action: 'hook pre-tool', editor: options.editor, toolName: options.toolName, toolFiles, promptScopedContext, requiredCommand, frameworkStatus: status }
+                })], evidence: { action: 'hook pre-tool', hookIdentity, editor: options.editor, toolName: options.toolName, toolFiles, promptScopedContext, requiredCommand, frameworkStatus: status }
         });
     }
     if (promptScopedPlanningMirrorDriftFiles.length > 0) {
         return makeResult({ ok: false, command: 'integration', cwd: options.cwd, messages: [message('error', 'ATM_PLANNING_MIRROR_BLOCKED', 'Prompt-scoped target work cannot create a local planning mirror directory. Planning context is read-only until a task explicitly declares mirror/import work.', { editor: options.editor,
-                    blockedFiles: promptScopedPlanningMirrorDriftFiles, selectedTaskIds: promptScope?.selectedTasks.map((task) => task.workItemId) ?? [], planningMirrorPaths: promptScopedPlanningMirrorPaths.slice(0, 20), nextStep: 'Stay inside targetWork.allowedFiles, or add explicit allow_planning_mirror metadata if this task really needs a planning mirror/import.' })], evidence: { action: 'hook pre-tool', editor: options.editor,
+                    blockedFiles: promptScopedPlanningMirrorDriftFiles, selectedTaskIds: promptScope?.selectedTasks.map((task) => task.workItemId) ?? [], planningMirrorPaths: promptScopedPlanningMirrorPaths.slice(0, 20), nextStep: 'Stay inside targetWork.allowedFiles, or add explicit allow_planning_mirror metadata if this task really needs a planning mirror/import.' })], evidence: { action: 'hook pre-tool', hookIdentity, editor: options.editor,
                 toolName: options.toolName, toolFiles, promptScopedPlanningMirrorDriftFiles, promptScopedContext, promptScopedPlanningMirrorPaths, frameworkStatus: status }
         });
     }
     if (promptScopeDriftFiles.length > 0) {
         return makeResult({ ok: false, command: 'integration', cwd: options.cwd, messages: [message('error', 'ATM_TOOL_SCOPE_DRIFT_BLOCKED', 'Tool edit scope drifted away from the prompt-scoped task route; narrow edits to the selected task scope or refine the prompt.', { editor: options.editor, blockedFiles: promptScopeDriftFiles,
-                    selectedTaskIds: promptScope?.selectedTasks.map((task) => task.workItemId) ?? [], scopePaths: promptScopedAllowedPaths.slice(0, 40), nextStep: 'node atm.mjs next --prompt "<more specific prompt with task id or plan path>" --json' })], evidence: { action: 'hook pre-tool', editor: options.editor, toolName: options.toolName, toolFiles, promptScopeDriftFiles, promptScopedContext, promptScopedAllowedPaths,
+                    selectedTaskIds: promptScope?.selectedTasks.map((task) => task.workItemId) ?? [], scopePaths: promptScopedAllowedPaths.slice(0, 40), nextStep: 'node atm.mjs next --prompt "<more specific prompt with task id or plan path>" --json' })], evidence: { action: 'hook pre-tool', hookIdentity, editor: options.editor, toolName: options.toolName, toolFiles, promptScopeDriftFiles, promptScopedContext, promptScopedAllowedPaths,
                 frameworkStatus: status }
         });
     }
@@ -263,18 +282,18 @@ function runPreToolHook(options) {
     // the edit is allowed.
     if (activeWorkAdmission && !activeWorkAdmission.decision.ok) {
         return makeResult({ ok: false, command: 'integration', cwd: options.cwd, messages: [message('error', activeWorkAdmission.decision.code, 'Active task write is missing current work-admission coverage.', { taskId: activeDirectionLocks[0]?.taskId ?? null, reason: activeWorkAdmission.decision.reason })], evidence: {
-                action: 'hook pre-tool', editor: options.editor, toolName: options.toolName, toolFiles, workAdmission: activeWorkAdmission, frameworkStatus: status
+                action: 'hook pre-tool', hookIdentity, editor: options.editor, toolName: options.toolName, toolFiles, workAdmission: activeWorkAdmission, frameworkStatus: status
             }
         });
     }
     const teamGateFindings = evaluateTeamPreToolGate({ cwd: options.cwd, actorId: process.env.ATM_ACTOR_ID ?? process.env.ATM_COMMIT_ACTOR_ID ?? options.editor, files: toolFiles, command: options.command, toolName: options.toolName });
     if (teamGateFindings.length > 0) {
         return makeResult({ ok: false, command: 'integration', cwd: options.cwd, messages: [message('error', 'ATM_TEAM_WRITE_SCOPE_EXCEEDED', 'Active Team run blocked a write outside the current file.write lease.', { editor: options.editor, findings: teamGateFindings, requiredCommand: teamGateFindings[0]?.requiredCommand ?? null, canonicalCode: 'ATM_TEAM_WRITE_SCOPE_EXCEEDED',
-                    legacyEquivalentCode: 'ATM_TEAM_WRITE_SCOPE_OUT_OF_BOUNDS' })], evidence: { action: 'hook pre-tool', editor: options.editor, toolName: options.toolName, toolFiles, teamGateFindings, frameworkStatus: status }
+                    legacyEquivalentCode: 'ATM_TEAM_WRITE_SCOPE_OUT_OF_BOUNDS' })], evidence: { action: 'hook pre-tool', hookIdentity, editor: options.editor, toolName: options.toolName, toolFiles, teamGateFindings, frameworkStatus: status }
         });
     }
     return makeResult({ ok: true, command: 'integration', cwd: options.cwd, messages: [message('info', gitCommitIntent ? 'ATM_INTEGRATION_PRE_TOOL_DEFER_TO_GIT_HOOK' : 'ATM_INTEGRATION_PRE_TOOL_OK', gitCommitIntent ? 'Git commit intent detected; repository Git hook will run the full pre-commit gate.' : 'ATM pre-tool hook passed.', { editor: options.editor, criticalFiles, gitCommitIntent })], evidence: {
-            action: 'hook pre-tool', editor: options.editor, toolName: options.toolName, toolFiles, criticalFiles, gitCommitIntent, activeDirectionLocks, frameworkStatus: status, gitHooks
+            action: 'hook pre-tool', hookIdentity, editor: options.editor, toolName: options.toolName, toolFiles, criticalFiles, gitCommitIntent, activeDirectionLocks, frameworkStatus: status, gitHooks
         }
     });
 }
@@ -670,14 +689,28 @@ function normalizePathForRepoRoot(value, repoRoot) {
     }
     return normalizeRelativePath(raw);
 }
+/**
+ * The inferred target repository only matters for planning-closure files and for
+ * paths that are framework-critical relative to it. Finding it reads the whole
+ * task ledger, so skip that when no declared file can be either.
+ */
+function targetRepoCanChangeVerdict(files, cwd) {
+    return files.some((entry) => {
+        if (isPlanningClosureSurface(normalizePathForRepoRoot(entry, cwd)))
+            return true;
+        // Critical relative to a repository we have not looked for yet: try every ancestor as its root.
+        const segments = path.resolve(cwd, entry).replace(/\\/g, '/').split('/');
+        return isAtmCriticalNonDocSurface(normalizeRelativePath(entry)) || segments.some((_, index) => isAtmCriticalNonDocSurface(segments.slice(index).join('/')));
+    });
+}
 function isPlanningClosureSurface(value) {
     const normalized = normalizeRelativePath(value).toLowerCase();
     return normalized.endsWith('.task.md') || normalized.startsWith('.atm/history/tasks/') || normalized.startsWith('.atm/history/task-events/') || normalized.startsWith('.atm/history/evidence/') || normalized.startsWith('atomic_workbench/evidence/') || normalized.startsWith('atomic_workbench/reports/');
 }
 function isProtectedAtmManagedStatePath(value) {
     const normalized = normalizeRelativePath(value).toLowerCase();
-    return normalized.startsWith('.atm/history/tasks/') || normalized.startsWith('.atm/history/task-events/') || normalized.startsWith('.atm/history/evidence/') || normalized.startsWith('.atm/runtime/locks/') || normalized.startsWith('.atm/runtime/task-direction-locks/') || normalized.startsWith('.atm/runtime/batch-runs/')
-        || normalized.startsWith('.atm/runtime/task-queues/') || normalized === '.atm/runtime/current-task.json' || normalized === '.atm/runtime/guidance/active-session.json';
+    return normalized.startsWith('.atm/history/tasks/') || normalized.startsWith('.atm/history/task-events/') || normalized.startsWith('.atm/history/evidence/') || normalized.startsWith('.atm/runtime/locks/') || normalized.startsWith(`${agentClaimBindingDirectory}/`) || normalized.startsWith('.atm/runtime/task-direction-locks/') || normalized.startsWith('.atm/runtime/batch-runs/')
+        || normalized.startsWith('.atm/runtime/task-queues/') || normalized.startsWith('.atm/runtime/cache/task-scan-index') || normalized === '.atm/runtime/current-task.json' || normalized === '.atm/runtime/guidance/active-session.json';
 }
 function isProtectedAtmLedgerStatePath(value) {
     const normalized = normalizeRelativePath(value).toLowerCase();

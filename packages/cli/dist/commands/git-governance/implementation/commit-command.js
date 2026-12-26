@@ -1,3 +1,4 @@
+import { assertNoSiblingAgentCommit } from './sibling-agent-commit.js';
 import { captureIndexRestorationSnapshot } from './index-restoration.js';
 import { resolveCandidateAttribution } from './candidate-attribution.js';
 import { resolveCommitLaneSessionId } from './command-router.js';
@@ -201,6 +202,7 @@ export function runGitCommit(options) {
         })
         : null;
     let protectedOverrideOutcome = null;
+    assertNoSiblingAgentCommit(options.cwd, actorId, candidateFiles ?? readStagedFiles(options.cwd));
     const branchRef = readHeadBranchRef(options.cwd);
     const branchName = branchRef
         ? branchRef.replace(/^refs\/heads\//, "")
