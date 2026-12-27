@@ -1,3 +1,4 @@
+import { assertNoSiblingAgentCommit } from './sibling-agent-commit.ts';
 import { captureIndexRestorationSnapshot } from './index-restoration.ts';
 import { resolveCandidateAttribution } from './candidate-attribution.ts';
 import { resolveCommitLaneSessionId } from './command-router.ts';
@@ -284,6 +285,8 @@ const hookBypassRequest = options.noVerify
   : null;
 
 let protectedOverrideOutcome = null;
+
+assertNoSiblingAgentCommit(options.cwd, actorId, candidateFiles ?? readStagedFiles(options.cwd));
 
 const branchRef = readHeadBranchRef(options.cwd);
 

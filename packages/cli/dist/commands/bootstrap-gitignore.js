@@ -10,6 +10,8 @@ const endMarker = '# ATM runtime state (managed by ATM bootstrap):end';
 export const adopterRuntimeIgnorePatterns = [
     '.atm/runtime/telemetry/',
     '.atm/runtime/guidance/',
+    '.atm/runtime/cache/',
+    '.atm/runtime/agent-claim-bindings/',
     '.atm/runtime/locks/',
     '.atm/runtime/emergency/',
     '.atm/runtime/current-task.json',

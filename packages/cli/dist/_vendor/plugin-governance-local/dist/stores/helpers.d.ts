@@ -59,10 +59,6 @@ export type LockLeaseState = 'live' | 'expired' | 'unknown';
  */
 export declare function classifyLockLease(existing: Record<string, unknown> | null, nowMs: number): {
     state: LockLeaseState;
-    expiredAt: null;
-    expiredForSeconds: null;
-} | {
-    state: LockLeaseState;
     expiredAt: string;
     expiredForSeconds: number;
 };

@@ -96,6 +96,9 @@ export interface GateTelemetryEvent extends Required<Pick<TelemetryTimingFields,
     readonly reasonClass: string;
     readonly errorCode?: string | null;
     readonly laneSessionId?: string | null;
+    /** Editor hook identity; `agentId` is set only for calls made inside a subagent. */
+    readonly agentId?: string | null;
+    readonly sessionId?: string | null;
     readonly taskId?: string | null;
     readonly batchId?: string | null;
     readonly waveId?: string | null;

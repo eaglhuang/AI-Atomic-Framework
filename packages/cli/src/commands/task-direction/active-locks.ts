@@ -3,12 +3,34 @@ import path from 'node:path';
 import type { TaskDirectionLock } from '../task-direction.ts';
 import { isClaimExpired, parseClaimRecord } from '../tasks/task-ledger-readers.ts';
 import { dedupeDirectionLocks, isTaskDirectionLock } from './support.ts';
+import { ledgerIndexNeedsRefresh, listLedgerFilesMatching } from '../framework-development/task-scan-cache.ts';
+
+let preToolSnapshot: Map<string, readonly TaskDirectionLock[]> | null = null;
+
+/**
+ * One pre-tool verdict reads the locks several times and never writes them: read
+ * them once, and reopen only the ledger files that changed since an earlier call.
+ * Every other caller opens every ledger file that can hold a lock, freshly read.
+ */
+export function withPreToolLockSnapshot<T>(evaluate: () => T): T {
+  const outer = preToolSnapshot;
+  preToolSnapshot = outer ?? new Map();
+  try { return evaluate(); } finally { preToolSnapshot = outer; }
+}
 
 /**
  * Projects durable direction records into currently enforceable write locks.
  * A lock without its live matching claim is recovery residue, never a writer.
  */
 export function readActiveTaskDirectionLocks(cwd: string): readonly TaskDirectionLock[] {
+  const known = preToolSnapshot?.get(cwd);
+  if (known) return known;
+  const result = readLocks(cwd);
+  preToolSnapshot?.set(cwd, result);
+  return result;
+}
+
+function readLocks(cwd: string): readonly TaskDirectionLock[] {
   const locks: TaskDirectionLock[] = [];
   const lockRoot = path.join(cwd, '.atm', 'runtime', 'locks');
   if (existsSync(lockRoot)) for (const entry of readdirSync(lockRoot).filter((item) => item.endsWith('.json'))) {
@@ -34,7 +56,7 @@ export function readActiveTaskDirectionLocks(cwd: string): readonly TaskDirectio
   // generic scope lock may legitimately replace a projection; retain the
   // durable direction lock whenever its ledger claim is still live.
   const taskRoot = path.join(cwd, '.atm', 'history', 'tasks');
-  if (existsSync(taskRoot)) for (const entry of readdirSync(taskRoot).filter((item) => item.endsWith('.json'))) {
+  if (existsSync(taskRoot)) for (const entry of ledgerEntries(cwd, taskRoot)) {
     try {
       const task = JSON.parse(readFileSync(path.join(taskRoot, entry), 'utf8')) as { taskDirectionLock?: unknown };
       if (!isTaskDirectionLock(task.taskDirectionLock)) continue;
@@ -43,6 +65,14 @@ export function readActiveTaskDirectionLocks(cwd: string): readonly TaskDirectio
     } catch { /* malformed ledger records are never active locks */ }
   }
   return dedupeDirectionLocks(locks);
+}
+
+function ledgerEntries(cwd: string, taskRoot: string): readonly string[] {
+  const holdsLock = (text: string) => isTaskDirectionLock((JSON.parse(text) as { taskDirectionLock?: unknown }).taskDirectionLock);
+  if (preToolSnapshot) return listLedgerFilesMatching(cwd, taskRoot, holdsLock);
+  // Task commands read every ledger file; a missing or ageing index is rebuilt from that full read.
+  if (ledgerIndexNeedsRefresh(cwd, taskRoot)) return listLedgerFilesMatching(cwd, taskRoot, holdsLock, true);
+  return readdirSync(taskRoot).filter((item) => item.endsWith('.json'));
 }
 
 /**
