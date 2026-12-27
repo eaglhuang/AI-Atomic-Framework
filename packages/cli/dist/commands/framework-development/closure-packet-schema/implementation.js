@@ -244,7 +244,7 @@ export function inferFrameworkTargetRepoFromTasks(cwd) { const root = path.resol
     return null; const scan = openTaskScanSession(root, defaultIgnoredDirs); const rejectedTargets = new Set(); try {
     const taskRoot = path.join(root, readTaskLedgerPolicy(root).taskRoot);
     for (const [base, suffix, read] of [[taskRoot, '.json', readJsonTaskDocument], [root, '.task.md', readMarkdownTaskDocument]]) {
-        const candidates = scan.scan(base, suffix, (file) => { const task = read(root, file); const targetField = firstTargetRepoField(task.document); return { taskId: task.taskId, status: task.status, field: targetField?.field ?? null, value: targetField?.value ?? null }; }).filter((task) => isOpenTaskStatus(task.status) && task.field && task.value).map((task) => ({ ...task, relativePath: relativePathFrom(root, task.absolutePath) })).sort((left, right) => left.relativePath.localeCompare(right.relativePath));
+        const candidates = scan.scan(base, suffix, (file, text) => { const task = read(root, file, text); const targetField = firstTargetRepoField(task.document); return { taskId: task.taskId, status: task.status, field: targetField?.field ?? null, value: targetField?.value ?? null }; }).filter((task) => isOpenTaskStatus(task.status) && task.field && task.value).map((task) => ({ ...task, relativePath: relativePathFrom(root, task.absolutePath) })).sort((left, right) => left.relativePath.localeCompare(right.relativePath));
         for (const task of candidates) {
             if (rejectedTargets.has(task.value))
                 continue;
@@ -887,12 +887,12 @@ function readTaskDocuments(root, markdownFiles, changedFiles) { const jsonTasks 
 /** Ledger JSON first, then task cards; a caller that stops at a ledger match never walks the repository. */
 function listJsonTaskFiles(root, changedFiles) { const taskRoot = path.join(root, readTaskLedgerPolicy(root).taskRoot); return changedFiles ? filesUnder(changedFiles, taskRoot, '.json') : listFiles(taskRoot, (filePath) => filePath.endsWith('.json')); }
 function listMarkdownTaskFiles(root, markdownFiles, changedFiles) { return (markdownFiles ?? (changedFiles ? filesUnder(changedFiles, root, '.md') : listFiles(root, (filePath) => filePath.endsWith('.md')))).filter((filePath) => filePath.endsWith('.task.md')); }
-function readJsonTaskDocument(root, absolutePath) { const parsed = readJsonDocumentWithParseError(absolutePath); const document = parsed.document ?? {}; const taskId = normalizeOptionalString(document.workItemId ?? document.id ?? document.task_id ?? document.taskId) ?? path.basename(absolutePath, '.json'); return { relativePath: relativePathFrom(root, absolutePath), taskId, status: normalizeStatus(document.status), document, format: 'json', parseError: parsed.parseError }; }
-function readMarkdownTaskDocument(root, absolutePath) { const frontmatter = parseMarkdownFrontmatter(readFileSync(absolutePath, 'utf8')); const taskId = normalizeOptionalString(frontmatter.task_id ?? frontmatter.taskId) ?? path.basename(absolutePath).replace(/\.task\.md$/, ''); return { relativePath: relativePathFrom(root, absolutePath), taskId, status: normalizeStatus(frontmatter.status), document: frontmatter, format: 'markdown', parseError: null }; }
-function readJsonDocumentWithParseError(filePath) { if (!existsSync(filePath)) {
+function readJsonTaskDocument(root, absolutePath, text) { const parsed = readJsonDocumentWithParseError(absolutePath, text); const document = parsed.document ?? {}; const taskId = normalizeOptionalString(document.workItemId ?? document.id ?? document.task_id ?? document.taskId) ?? path.basename(absolutePath, '.json'); return { relativePath: relativePathFrom(root, absolutePath), taskId, status: normalizeStatus(document.status), document, format: 'json', parseError: parsed.parseError }; }
+function readMarkdownTaskDocument(root, absolutePath, text) { const frontmatter = parseMarkdownFrontmatter(text ?? readFileSync(absolutePath, 'utf8')); const taskId = normalizeOptionalString(frontmatter.task_id ?? frontmatter.taskId) ?? path.basename(absolutePath).replace(/\.task\.md$/, ''); return { relativePath: relativePathFrom(root, absolutePath), taskId, status: normalizeStatus(frontmatter.status), document: frontmatter, format: 'markdown', parseError: null }; }
+function readJsonDocumentWithParseError(filePath, text) { if (text === undefined && !existsSync(filePath)) {
     return { document: null, parseError: null };
 } try {
-    const parsed = JSON.parse(readFileSync(filePath, 'utf8'));
+    const parsed = JSON.parse(text ?? readFileSync(filePath, 'utf8'));
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
         return { document: {}, parseError: 'expected top-level JSON object' };
     }

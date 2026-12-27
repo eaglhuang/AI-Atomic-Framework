@@ -2,12 +2,12 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { isClaimExpired, parseClaimRecord } from '../tasks/task-ledger-readers.js';
 import { dedupeDirectionLocks, isTaskDirectionLock } from './support.js';
-import { listLedgerFilesMatching } from '../framework-development/task-scan-cache.js';
+import { ledgerIndexNeedsRefresh, listLedgerFilesMatching } from '../framework-development/task-scan-cache.js';
 let preToolSnapshot = null;
 /**
  * One pre-tool verdict reads the locks several times and never writes them: read
  * them once, and reopen only the ledger files that changed since an earlier call.
- * Every other caller keeps reading the whole ledger.
+ * Every other caller opens every ledger file that can hold a lock, freshly read.
  */
 export function withPreToolLockSnapshot(evaluate) {
     const outer = preToolSnapshot;
@@ -81,9 +81,13 @@ function readLocks(cwd) {
     return dedupeDirectionLocks(locks);
 }
 function ledgerEntries(cwd, taskRoot) {
-    if (!preToolSnapshot)
-        return readdirSync(taskRoot).filter((item) => item.endsWith('.json'));
-    return listLedgerFilesMatching(cwd, taskRoot, (text) => isTaskDirectionLock(JSON.parse(text).taskDirectionLock));
+    const holdsLock = (text) => isTaskDirectionLock(JSON.parse(text).taskDirectionLock);
+    if (preToolSnapshot)
+        return listLedgerFilesMatching(cwd, taskRoot, holdsLock);
+    // Task commands read every ledger file; a missing or ageing index is rebuilt from that full read.
+    if (ledgerIndexNeedsRefresh(cwd, taskRoot))
+        return listLedgerFilesMatching(cwd, taskRoot, holdsLock, true);
+    return readdirSync(taskRoot).filter((item) => item.endsWith('.json'));
 }
 /**
  * The task ledger claim is the authority source; runtime direction locks are
