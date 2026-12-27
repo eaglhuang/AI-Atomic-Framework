@@ -8,6 +8,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, type Stats } from 'node:fs';
 import path from 'node:path';
+import { readFilesConcurrently } from './read-files-concurrently.ts';
 
 export const taskScanCachePath = '.atm/runtime/cache/task-scan-index.json';
 const schemaId = 'atm.taskScanIndex.v1';
@@ -33,7 +34,7 @@ interface Index { createdAt: number; sections: Record<string, Section> }
 
 export interface TaskScanSession {
   /** Task files under `base` with `suffix`, each parsed now or proven unchanged. */
-  scan(base: string, suffix: string, parse: (absolutePath: string) => ScannedTask): Array<ScannedTask & { readonly absolutePath: string }>;
+  scan(base: string, suffix: string, parse: (absolutePath: string, text?: string) => ScannedTask): Array<ScannedTask & { readonly absolutePath: string }>;
   save(): void;
 }
 
@@ -86,12 +87,18 @@ export function openTaskScanSession(root: string, ignoredDirectories: ReadonlySe
       next.sections[key] = section;
       const output: Array<ScannedTask & { absolutePath: string }> = [];
 
+      // Stat everything first, then read what changed in one batch.
+      const found: Array<{ absolutePath: string; relative: string; stats: Stats | null; cached: FileEntry | undefined; stale: boolean }> = [];
       const visitFile = (absolutePath: string, relative: string) => {
         const stats = statOrNull(absolutePath);
         const cached = before?.files[relative];
+        const stale = !stats || !cached || cached[2] !== stats.size || !unchanged(stats, cached[0], cached[1], cached[3]);
+        found.push({ absolutePath, relative, stats, cached, stale });
+      };
+      const answerFile = ({ absolutePath, relative, stats, cached, stale }: (typeof found)[number], text: string | undefined) => {
         let entry = cached;
-        if (!stats || !entry || entry[2] !== stats.size || !unchanged(stats, entry[0], entry[1], entry[3])) {
-          const task = parse(absolutePath);
+        if (stale || !entry) {
+          const task = parse(absolutePath, text);
           entry = [stats?.mtimeMs ?? 0, stats?.ctimeMs ?? 0, stats?.size ?? -1, now, task.taskId, task.status, task.field, task.value];
           rereads += 1;
           if (!cached || cached[4] !== entry[4] || cached[5] !== entry[5] || cached[6] !== entry[6] || cached[7] !== entry[7]) changed = true;
@@ -127,6 +134,8 @@ export function openTaskScanSession(root: string, ignoredDirectories: ReadonlySe
       const baseStats = statOrNull(base);
       if (baseStats?.isDirectory()) visitDirectory(base);
       else if (baseStats?.isFile() && base.endsWith(suffix)) visitFile(base, path.relative(root, base));
+      const contents = readFilesConcurrently(found.filter((file) => file.stale).map((file) => file.absolutePath));
+      for (const file of found) answerFile(file, contents.get(file.absolutePath));
       return output;
     },
     save() {
@@ -144,35 +153,52 @@ export const ledgerMatchCachePath = '.atm/runtime/cache/task-scan-index.locks.js
 // [mtimeMs, ctimeMs, size, readAt, matches]
 type MatchEntry = [number, number, number, number, boolean];
 
-/**
- * Names of the top-level ledger JSON files that may match. The directory is always
- * listed and every file stat'ed; only a file proven unchanged is answered from the
- * index. Anything unreadable or unparsable is returned, so the caller opens it.
- */
-export function listLedgerFilesMatching(root: string, directory: string, matches: (text: string) => boolean): readonly string[] {
-  const now = Date.now();
-  const cacheFile = path.join(root, ledgerMatchCachePath);
-  const identity = digest(path.resolve(directory));
-  let previous: { createdAt: number; files: Record<string, MatchEntry> } | null = null;
+function loadMatches(cacheFile: string, identity: string, now: number): { createdAt: number; files: Record<string, MatchEntry> } | null {
   try {
     const [checksum, body] = readFileSync(cacheFile, 'utf8').split('\n', 2);
     const parsed = checksum === digest(body) ? JSON.parse(body) : null;
     const age = now - (parsed?.createdAt ?? NaN);
-    if (parsed?.identity === identity && age >= 0 && age < maxAgeMs && parsed.files) previous = parsed;
+    if (parsed?.identity === identity && age >= 0 && age < maxAgeMs && parsed.files) return parsed;
   } catch { /* no usable index: read everything */ }
+  return null;
+}
+
+/** True when a command that reads the whole ledger anyway should leave a fresh index behind. */
+export function ledgerIndexNeedsRefresh(root: string, directory: string): boolean {
+  if (!existsSync(path.join(root, '.atm', 'runtime'))) return false;
+  const now = Date.now();
+  const current = loadMatches(path.join(root, ledgerMatchCachePath), digest(path.resolve(directory)), now);
+  return current === null || now - current.createdAt > maxAgeMs / 2;
+}
+
+/**
+ * Names of the top-level ledger JSON files that may match. The directory is always
+ * listed and every file stat'ed; only a file proven unchanged is answered from the
+ * index. Anything unreadable or unparsable is returned, so the caller opens it.
+ * `rebuild` ignores the index, so every file is read again.
+ */
+export function listLedgerFilesMatching(root: string, directory: string, matches: (text: string) => boolean, rebuild = false): readonly string[] {
+  const now = Date.now();
+  const cacheFile = path.join(root, ledgerMatchCachePath);
+  const identity = digest(path.resolve(directory));
+  const previous = rebuild ? null : loadMatches(cacheFile, identity, now);
+  const found = readdirSync(directory).filter((name) => name.endsWith('.json')).map((name) => {
+    const absolutePath = path.join(directory, name);
+    const stats = statOrNull(absolutePath);
+    const cached = previous?.files[name];
+    const stale = !stats || !cached || cached[2] !== stats.size || !unchanged(stats, cached[0], cached[1], cached[3]);
+    return { name, absolutePath, stats, cached, stale };
+  });
+  const contents = readFilesConcurrently(found.filter((file) => file.stale).map((file) => file.absolutePath));
   const files: Record<string, MatchEntry> = {};
   const output: string[] = [];
   let rereads = 0;
   let changed = previous === null;
-  for (const name of readdirSync(directory)) {
-    if (!name.endsWith('.json')) continue;
-    const absolutePath = path.join(directory, name);
-    const stats = statOrNull(absolutePath);
-    const cached = previous?.files[name];
+  for (const { name, absolutePath, stats, cached, stale } of found) {
     let entry = cached;
-    if (!stats || !entry || entry[2] !== stats.size || !unchanged(stats, entry[0], entry[1], entry[3])) {
+    if (stale || !entry) {
       let matched = true;
-      try { matched = matches(readFileSync(absolutePath, 'utf8')); } catch { /* let the caller decide */ }
+      try { matched = matches(contents.get(absolutePath) ?? readFileSync(absolutePath, 'utf8')); } catch { /* let the caller decide */ }
       entry = [stats?.mtimeMs ?? 0, stats?.ctimeMs ?? 0, stats?.size ?? -1, now, matched];
       rereads += 1;
       if (!cached || cached[4] !== matched) changed = true;
