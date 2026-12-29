@@ -147,6 +147,8 @@ export function runTasksAuditWithFingerprintCache<T>(
   options: TasksAuditCacheOptions,
   runAudit: () => T,
 ): T {
+  // Kill switch: ATM_AUDIT_CACHE=0 forces the full audit and never reads or writes the cache file.
+  if (process.env.ATM_AUDIT_CACHE === '0') return runAudit();
   if (options.staged) return runAudit();
   const fingerprint = computeTasksAuditFingerprint(root, options.changedFiles);
   if (fingerprint === null) return runAudit();
