@@ -1,4 +1,5 @@
 import { pathMatchesTaskScope } from '../../git-governance/commit-scope-policy.ts';
+import { readTaskIndexWithFingerprintCache } from './task-index-fingerprint-cache.ts';
 import { inspectFrameworkIdentity } from '../../../../../core/src/project/framework-identity.ts'; import { declaredFilesFromCommaSeparated, declaredFilesFromNewlineFile } from '../files-from.ts';
 import { verifiedBootstrapReportOwner } from '../../shared/bootstrap-report-provenance.ts';
 import { openTaskScanSession } from '../task-scan-cache.ts';
